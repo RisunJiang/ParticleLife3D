@@ -1,4 +1,4 @@
-# Particle Life 3D — Ultra
+# Particle Life 3D
 
 [中文](#中文简介) | [English](#english)
 
@@ -6,7 +6,7 @@
 
 ## 中文简介
 
-**Particle Life 3D — Ultra** 是一个单文件、零外部依赖的 3D 粒子生命（人工生命 / 涌现行为）实时模拟网页应用。通过自定义 **K×K 物种作用力矩阵**（吸引 / 排斥）配合短程强排斥与空间阻尼，最高可让 **20,000 个粒子** 在三维空间中自发涌现出蛇群、共生细胞、螺旋星云、晶格、捕食生态等复杂生命形态。
+**Particle Life 3D** 是一个单文件、零外部依赖的 3D 粒子生命（人工生命 / 涌现行为）实时模拟网页应用。通过自定义 **K×K 物种作用力矩阵**（吸引 / 排斥）配合短程强排斥与空间阻尼，最高可让 **20,000 个粒子** 在三维空间中自发涌现出蛇群、共生细胞、螺旋星云、晶格、捕食生态等复杂生命形态。
 
 ### 效果预览
 
@@ -52,7 +52,7 @@
 
 ## English
 
-**Particle Life 3D — Ultra** is a zero-dependency, single-file 3D Particle Life (artificial life & emergent behavior) simulator built for modern browsers. By defining a **K×K interaction matrix** (attraction / repulsion) paired with short-range core repulsion and spatial damping, up to **20,000 particles** self-organize in 3D space into lifelike structures such as swimming snakes, symbiotic cells, spiral nebulae, molecular lattices, and predator-prey ecosystems.
+**Particle Life 3D** is a zero-dependency, single-file 3D Particle Life (artificial life & emergent behavior) simulator built for modern browsers. By defining a **K×K interaction matrix** (attraction / repulsion) paired with short-range core repulsion and spatial damping, up to **20,000 particles** self-organize in 3D space into lifelike structures such as swimming snakes, symbiotic cells, spiral nebulae, molecular lattices, and predator-prey ecosystems.
 
 ### Preview
 
