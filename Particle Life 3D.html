@@ -1,0 +1,3889 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Particle Life 3D — Ultra</title>
+<style>
+:root{
+  --bg:#04060c;
+  --surface:rgba(10,16,30,.76);
+  --surface-strong:rgba(9,14,27,.92);
+  --border:rgba(116,154,224,.24);
+  --border-hi:rgba(138,184,255,.48);
+  --text:#e4eeff;
+  --muted:#8ba2c7;
+  --accent:#66b3ff;
+  --accent-bg:rgba(76,154,255,.22);
+  --radius:14px;
+  --shadow:0 12px 36px rgba(0,0,0,.48);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{
+  margin:0;width:100%;height:100%;height:100dvh;
+  background:radial-gradient(circle at 50% 44%,#0b1326 0%,#050811 58%,#020307 100%);
+  overflow:hidden;color:var(--text);
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"PingFang SC","Microsoft YaHei",sans-serif;
+  user-select:none;-webkit-user-select:none;
+}
+#c{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none;cursor:grab}
+#c:active{cursor:grabbing}
+
+/* Top HUD */
+#topbar{
+  position:fixed;top:0;left:0;right:0;z-index:20;
+  display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;
+  padding:calc(10px + env(safe-area-inset-top)) 14px 8px;
+  pointer-events:none;transition:opacity .25s ease,transform .25s ease;
+}
+.hud-group{display:flex;align-items:center;gap:6px;flex-wrap:wrap;pointer-events:auto}
+.pill{
+  display:inline-flex;align-items:center;gap:6px;white-space:nowrap;
+  background:var(--surface);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  border:1px solid var(--border);border-radius:999px;
+  padding:6px 12px;font-size:12px;color:var(--text);box-shadow:var(--shadow);
+}
+.brand{font-weight:700;letter-spacing:.3px;font-size:13px}
+.brand-dot{width:8px;height:8px;border-radius:50%;background:linear-gradient(135deg,#66f0ff,#7b7dff);box-shadow:0 0 10px #66f0ff}
+.stat-sep{opacity:.35}
+.stat-val{font-variant-numeric:tabular-nums;color:#b8d4ff}
+.icon-btn{
+  appearance:none;background:var(--surface);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);
+  color:var(--text);border:1px solid var(--border);border-radius:999px;white-space:nowrap;
+  padding:6px 11px;font-size:12px;cursor:pointer;display:inline-flex;align-items:center;gap:5px;
+  transition:background .15s,border-color .15s,transform .1s;box-shadow:var(--shadow);
+}
+.icon-btn:hover{background:rgba(28,44,78,.85);border-color:var(--border-hi)}
+.icon-btn:active{transform:scale(.96)}
+.icon-btn.active{background:var(--accent-bg);border-color:var(--accent);color:#fff}
+
+/* Hint */
+#hint{
+  position:fixed;top:calc(52px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+  z-index:15;pointer-events:none;font-size:12px;color:var(--muted);
+  background:rgba(5,9,18,.52);border:1px solid rgba(120,160,230,.14);
+  padding:4px 12px;border-radius:999px;white-space:nowrap;
+  transition:opacity .4s ease;
+}
+#hint.fade{opacity:0}
+
+/* Toast */
+#toast{
+  position:fixed;top:calc(86px + env(safe-area-inset-top));left:50%;transform:translate(-50%,-8px);
+  z-index:40;pointer-events:none;opacity:0;
+  background:rgba(16,28,52,.94);border:1px solid var(--border-hi);
+  color:#e8f2ff;padding:7px 14px;border-radius:999px;font-size:12px;
+  box-shadow:var(--shadow);transition:opacity .2s ease,transform .2s ease;
+}
+#toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* Bottom Unified Flex Dock (never overlaps on any screen size) */
+#dock{
+  position:fixed;left:0;right:0;bottom:0;z-index:25;
+  display:flex;flex-direction:column;align-items:center;gap:8px;
+  padding:8px 10px calc(10px + env(safe-area-inset-bottom));
+  pointer-events:none;transition:opacity .25s ease,transform .25s ease;
+}
+#panel{
+  width:min(760px,100%);max-height:min(44dvh,360px);
+  display:none;flex-direction:column;overflow:hidden;
+  background:var(--surface-strong);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);
+  border:1px solid var(--border);border-radius:var(--radius);
+  box-shadow:var(--shadow);pointer-events:auto;
+  transition:width .2s ease;
+}
+#panel.open{display:flex}
+.panel-head{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:10px 12px;border-bottom:1px solid rgba(116,154,224,.16);flex-shrink:0;
+}
+.tabs{display:flex;gap:6px}
+.tab-btn{
+  appearance:none;background:transparent;color:var(--muted);
+  border:1px solid transparent;border-radius:10px;padding:6px 12px;
+  font-size:13px;font-weight:600;cursor:pointer;transition:all .15s;
+}
+.tab-btn.active{background:var(--accent-bg);border-color:rgba(102,179,255,.45);color:#fff}
+.panel-close{
+  appearance:none;background:rgba(255,255,255,.06);color:var(--muted);
+  border:1px solid var(--border);border-radius:8px;width:28px;height:28px;
+  cursor:pointer;font-size:15px;line-height:1;display:grid;place-items:center;
+}
+.panel-close:hover{color:#fff;border-color:var(--border-hi)}
+.panel-body{overflow:auto;padding:12px;display:flex;flex-direction:column;gap:12px;-webkit-overflow-scrolling:touch}
+.tab-pane{display:none;flex-direction:column;gap:12px}
+.tab-pane.active{display:flex}
+
+/* Controls Grid */
+.toolbar-row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.ctrl-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.ctrl-card{
+  background:rgba(18,28,50,.55);border:1px solid rgba(116,154,224,.15);
+  border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:6px;
+}
+.ctrl-label{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
+.ctrl-label strong{color:var(--text);font-variant-numeric:tabular-nums;font-weight:600}
+
+input[type="range"]{
+  -webkit-appearance:none;appearance:none;width:100%;height:5px;
+  border-radius:999px;background:rgba(130,170,240,.22);outline:none;cursor:pointer;
+}
+input[type="range"]::-webkit-slider-thumb{
+  -webkit-appearance:none;appearance:none;width:15px;height:15px;border-radius:50%;
+  background:#7cc0ff;border:2px solid #091122;box-shadow:0 0 8px rgba(102,179,255,.65);
+}
+input[type="range"]::-moz-range-thumb{
+  width:15px;height:15px;border-radius:50%;
+  background:#7cc0ff;border:2px solid #091122;box-shadow:0 0 8px rgba(102,179,255,.65);
+}
+
+select{
+  background:#0a1224;color:var(--text);border:1px solid var(--border);
+  border-radius:9px;padding:6px 10px;font-size:12px;outline:none;cursor:pointer;
+}
+select:focus{border-color:var(--accent)}
+
+.seg{
+  display:inline-flex;background:rgba(6,10,20,.7);border:1px solid var(--border);
+  border-radius:9px;padding:2px;gap:2px;flex-wrap:wrap;
+}
+.seg button{
+  appearance:none;background:transparent;color:var(--muted);border:none;
+  border-radius:7px;padding:5px 10px;font-size:12px;cursor:pointer;transition:all .15s;
+}
+.seg button.active{background:var(--accent-bg);color:#fff;font-weight:600}
+
+.mini-btn{
+  appearance:none;background:rgba(24,38,68,.78);color:var(--text);
+  border:1px solid var(--border);border-radius:8px;padding:6px 10px;
+  font-size:12px;cursor:pointer;transition:all .15s;
+}
+.mini-btn:hover{background:rgba(36,56,96,.9);border-color:var(--border-hi)}
+.mini-btn:active{transform:scale(.97)}
+
+.toggle-row{display:flex;flex-wrap:wrap;gap:8px}
+.toggle-chip{
+  display:inline-flex;align-items:center;gap:6px;
+  background:rgba(18,28,50,.55);border:1px solid var(--border);
+  border-radius:999px;padding:5px 11px;font-size:12px;cursor:pointer;color:var(--muted);
+  transition:all .15s;
+}
+.toggle-chip.active{background:var(--accent-bg);border-color:var(--accent);color:#fff}
+
+/* Rule Matrix */
+.mtx-wrap{overflow:auto;padding-bottom:4px}
+.mtx-tip{font-size:11px;color:var(--muted);line-height:1.45}
+table.mtx{border-collapse:separate;border-spacing:3px;margin:0 auto}
+table.mtx th{font-size:11px;font-weight:600;color:var(--muted);padding:2px 4px;white-space:nowrap}
+table.mtx td{padding:0}
+.dot{
+  display:inline-block;width:11px;height:11px;border-radius:50%;
+  vertical-align:-1px;margin-right:3px;box-shadow:0 0 6px currentColor;
+}
+.mtx-cell{
+  width:56px;height:30px;border-radius:7px;border:1px solid rgba(130,165,230,.22);
+  color:#eef5ff;font-size:12px;font-weight:600;font-variant-numeric:tabular-nums;
+  text-align:center;outline:none;cursor:ew-resize;transition:border-color .12s,transform .08s;
+  -moz-appearance:textfield;appearance:textfield;
+}
+.mtx-cell::-webkit-outer-spin-button,
+.mtx-cell::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.mtx-cell:focus{border-color:#fff;cursor:text;box-shadow:0 0 0 2px rgba(102,179,255,.35)}
+
+/* Bottom Main Bar */
+#bar{
+  width:min(760px,100%);
+  display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;
+  background:var(--surface);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid var(--border);border-radius:20px;padding:7px 10px;
+  box-shadow:var(--shadow);pointer-events:auto;
+}
+.bar-btn{
+  appearance:none;background:rgba(24,38,68,.76);color:var(--text);
+  border:1px solid var(--border);border-radius:999px;
+  padding:6px 10px;font-size:12.5px;font-weight:500;cursor:pointer;
+  display:inline-flex;align-items:center;gap:4px;white-space:nowrap;
+  transition:background .15s,border-color .15s,transform .1s;
+}
+.bar-btn:hover{background:rgba(36,56,96,.92);border-color:var(--border-hi)}
+.bar-btn:active{transform:scale(.96)}
+.bar-btn.primary{background:linear-gradient(135deg,#2b6be0,#4991ff);border-color:rgba(155,205,255,.55);color:#fff}
+.bar-btn.active{background:var(--accent-bg);border-color:var(--accent);color:#fff}
+.bar-sep{width:1px;height:16px;background:rgba(120,160,230,.2);margin:0 1px}
+.btn-pair{
+  display:inline-flex;align-items:center;
+  background:rgba(24,38,68,.76);border:1px solid var(--border);border-radius:999px;overflow:hidden;
+}
+.btn-pair button{
+  appearance:none;background:transparent;color:var(--text);border:none;
+  padding:6px 9px;font-size:13px;font-weight:700;cursor:pointer;line-height:1;
+  transition:background .15s;
+}
+.btn-pair button:hover{background:rgba(76,154,255,.25)}
+.btn-pair .pair-lbl{font-size:11.5px;color:var(--muted);padding:0 2px;pointer-events:none}
+#presetQuick{max-width:116px;border-radius:999px;padding:6px 9px;font-size:12px}
+
+/* Zen / Pure Viewing Mode */
+body.zen #topbar,body.zen #dock,body.zen #hint{opacity:0;pointer-events:none;transform:translateY(8px)}
+body.zen #topbar{transform:translateY(-8px)}
+#zenExit{
+  position:fixed;right:14px;bottom:calc(14px + env(safe-area-inset-bottom));z-index:35;
+  opacity:0;pointer-events:none;transition:opacity .25s ease;
+}
+body.zen #zenExit{opacity:.65;pointer-events:auto}
+body.zen #zenExit:hover{opacity:1}
+
+/* Fallback / Context Lost Overlay */
+#overlay{
+  position:fixed;inset:0;z-index:50;display:none;align-items:center;justify-content:center;
+  padding:24px;background:rgba(4,6,12,.92);text-align:center;
+}
+#overlay.show{display:flex}
+.overlay-card{
+  max-width:420px;background:var(--surface-strong);border:1px solid var(--border);
+  border-radius:16px;padding:22px 24px;box-shadow:var(--shadow);
+}
+.overlay-card h2{margin:0 0 10px;font-size:18px}
+.overlay-card p{margin:0;font-size:13px;color:var(--muted);line-height:1.6}
+
+@media (min-width:960px){
+  #panel{
+    position:fixed;
+    top:calc(56px + env(safe-area-inset-top));
+    right:14px;
+    bottom:calc(74px + env(safe-area-inset-bottom));
+    width:356px;
+    max-height:none;
+    background:rgba(9,14,27,.82);
+  }
+  #panel.wide{width:min(468px,40vw)}
+  #panel .ctrl-grid{grid-template-columns:1fr;gap:8px}
+  #panel .ctrl-card{padding:8px 10px}
+}
+@media (max-width:600px){
+  #topbar{padding:calc(8px + env(safe-area-inset-top)) 10px 6px}
+  .pill{padding:5px 9px;font-size:11px}
+  .bar-btn{padding:7px 10px;font-size:12px}
+  .bar-sep{display:none}
+  .mtx-cell{width:46px;height:28px;font-size:11px}
+  .ctrl-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="topbar">
+  <div class="hud-group">
+    <div class="pill">
+      <span class="brand-dot"></span>
+      <span class="brand">Particle Life 3D</span>
+      <span class="stat-sep">·</span>
+      <span id="statN" class="stat-val">20000</span>
+      <span class="stat-sep">·</span>
+      <span id="statFps" class="stat-val">60 FPS</span>
+      <span class="stat-sep">·</span>
+      <span id="statMode" style="color:var(--muted)">软边界</span>
+    </div>
+  </div>
+  <div class="hud-group">
+    <button id="btnAutoRot" class="icon-btn" title="自动缓慢旋转">↻ 巡航</button>
+    <button id="btnResetCam" class="icon-btn" title="重置视角 (F)">⌖ 复位</button>
+    <button id="btnZen" class="icon-btn" title="隐藏界面纯净观赏 (H)">◐ 纯净</button>
+  </div>
+</div>
+
+<div id="hint">拖拽旋转 · 滚轮/双指缩放 · 右键/Shift拖拽引力牵引 · 双击复位 · 空格暂停 · H 纯净</div>
+<div id="toast"></div>
+
+<div id="dock">
+  <div id="panel" role="dialog" aria-label="控制面板">
+    <div class="panel-head">
+      <div class="tabs">
+        <button class="tab-btn active" data-tab="rules">规则矩阵</button>
+        <button class="tab-btn" data-tab="params">物理与视觉</button>
+      </div>
+      <button id="btnClosePanel" class="panel-close" title="收起面板">✕</button>
+    </div>
+    <div class="panel-body">
+      <!-- Tab 1: Rule Matrix -->
+      <div id="tab-rules" class="tab-pane active">
+        <div class="toolbar-row">
+          <label style="font-size:12px;color:var(--muted)">颜色数</label>
+          <select id="selK"></select>
+          <label style="font-size:12px;color:var(--muted)">生态预设</label>
+          <select id="selPreset"></select>
+          <button id="btnSym" class="mini-btn">对称化</button>
+          <button id="btnZero" class="mini-btn">清零</button>
+          <button id="btnShare" class="mini-btn">复制分享链接</button>
+        </div>
+        <div class="mtx-tip">行对列的吸引力 (+) / 排斥力 (-)，范围 -1 ~ 1。<b>左右拖动单元格</b>可快速微调，点击也可直接输入数字，实时生效。</div>
+        <div id="mtxWrap" class="mtx-wrap"></div>
+      </div>
+
+      <!-- Tab 2: Physics & Visuals -->
+      <div id="tab-params" class="tab-pane">
+        <div class="ctrl-grid">
+          <div class="ctrl-card">
+            <div class="ctrl-label"><span>粒子数量（增量调整不重置）</span><strong id="valN">20000</strong></div>
+            <input id="rngN" type="range" min="200" max="20000" step="100" value="20000">
+          </div>
+          <div class="ctrl-card">
+            <div class="ctrl-label"><span>粒子大小</span><strong id="valSize">2.0</strong></div>
+            <input id="rngSize" type="range" min="1.0" max="26" step="0.5" value="2">
+          </div>
+          <div class="ctrl-card">
+            <div class="ctrl-label"><span>模拟速度</span><strong id="valSpeed">1.0×</strong></div>
+            <input id="rngSpeed" type="range" min="0.1" max="3.0" step="0.1" value="1.0">
+          </div>
+          <div class="ctrl-card">
+            <div class="ctrl-label"><span>作用半径 R</span><strong id="valRadius">0.12</strong></div>
+            <input id="rngRadius" type="range" min="0.05" max="0.48" step="0.01" value="0.12">
+          </div>
+          <div class="ctrl-card">
+            <div class="ctrl-label"><span>空间阻尼（摩擦）</span><strong id="valFriction">0.14</strong></div>
+            <input id="rngFriction" type="range" min="0.04" max="0.35" step="0.01" value="0.14">
+          </div>
+          <div class="ctrl-card">
+            <div class="ctrl-label"><span>作用力强度</span><strong id="valForce">1.0×</strong></div>
+            <input id="rngForce" type="range" min="0.3" max="2.5" step="0.1" value="1.0">
+          </div>
+        </div>
+
+        <div class="toolbar-row" style="justify-content:space-between">
+          <div class="toolbar-row">
+            <span style="font-size:12px;color:var(--muted)">视觉风格</span>
+            <div id="segStyle" class="seg">
+              <button data-val="0">生物辉光</button>
+              <button data-val="1" class="active">3D 晶体球</button>
+              <button data-val="2">有机细胞</button>
+            </div>
+          </div>
+          <div class="toolbar-row">
+            <span style="font-size:12px;color:var(--muted)">边界拓扑</span>
+            <select id="selBound">
+              <option value="soft" selected>软边界</option>
+              <option value="wrap">周期环绕</option>
+            </select>
+            <button id="chkWallClamp" class="toggle-chip active" title="软边界模式下限制粒子不出 ±0.99 框外">硬限位 (0.99)</button>
+          </div>
+        </div>
+
+        <div class="toolbar-row" style="justify-content:space-between">
+          <div class="toolbar-row">
+            <span style="font-size:12px;color:var(--muted)">配色方案</span>
+            <select id="selPalette"></select>
+          </div>
+          <div class="toggle-row">
+            <button id="chkTrail" class="toggle-chip">✦ 3D 流光尾迹</button>
+            <button id="chkBox" class="toggle-chip active">智能空间网格</button>
+            <button id="chkMembrane" class="toggle-chip active">◎ 边界膜</button>
+            <button id="btnScatter" class="mini-btn">↺ 重置位置</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="bar">
+    <button id="btnPlay" class="bar-btn primary">⏸ 暂停</button>
+    <button id="btnRand" class="bar-btn" title="随机新规则 (R)">🎲 随机</button>
+    <select id="presetQuick" title="快速切换生态预设"></select>
+    <span class="bar-sep"></span>
+    <button id="btnRules" class="bar-btn">⊞ 规则</button>
+    <button id="btnParams" class="bar-btn">⚙ 参数/视觉</button>
+    <span class="bar-sep"></span>
+    <button id="btnBurst" class="bar-btn" title="施加中心能量扰动">✺ 脉冲</button>
+    <button id="btnStyleQuick" class="bar-btn" title="切换视觉风格 (V)">● 晶体球</button>
+    <span class="btn-pair" title="增量增减 300 粒子（不清空生态）">
+      <button id="btnLess" aria-label="减少粒子">－</button>
+      <span class="pair-lbl">粒子</span>
+      <button id="btnMore" aria-label="增加粒子">＋</button>
+    </span>
+  </div>
+</div>
+
+<button id="zenExit" class="icon-btn">显示界面 (H)</button>
+
+<div id="overlay">
+  <div class="overlay-card">
+    <h2 id="overlayTitle">无法启动 WebGL</h2>
+    <p id="overlayMsg">当前浏览器或设备不支持 WebGL 硬件加速，请开启硬件加速或使用新版 Chrome / Edge / Safari / Firefox 打开本页面。</p>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+
+// ============================================================
+// 1. Constants, Palettes & Ecosystem Presets
+// ============================================================
+const MAX_N = 20000;
+const TRAIL_LEN = 7; // 6 segments per particle
+const MAX_GRID_DIM = 16;
+const MAX_CELLS = MAX_GRID_DIM * MAX_GRID_DIM * MAX_GRID_DIM;
+
+// 13 forward half-neighbor offsets (strictly visits every adjacent cell pair once for gridDim >= 4)
+const HALF_NEIGHBORS = [
+  [ 1, 0, 0],
+  [-1, 1, 0], [ 0, 1, 0], [ 1, 1, 0],
+  [-1,-1, 1], [ 0,-1, 1], [ 1,-1, 1],
+  [-1, 0, 1], [ 0, 0, 1], [ 1, 0, 1],
+  [-1, 1, 1], [ 0, 1, 1], [ 1, 1, 1],
+];
+
+const PALETTES = [
+  {
+    name: '深海生物荧光',
+    names: ['珊瑚','翡翠','电蓝','琥珀','霓紫','冰青','炽橙','樱粉'],
+    colors: [
+      [1.00, 0.34, 0.42], [0.24, 0.96, 0.56], [0.28, 0.58, 1.00], [1.00, 0.84, 0.28],
+      [0.82, 0.38, 1.00], [0.22, 0.94, 0.96], [1.00, 0.54, 0.22], [1.00, 0.46, 0.82],
+    ],
+  },
+  {
+    name: '极光星云',
+    names: ['极青','星蓝','幻紫','晨金','柔绿','霓粉','冰白','暮橙'],
+    colors: [
+      [0.20, 0.96, 0.88], [0.30, 0.52, 1.00], [0.72, 0.36, 1.00], [1.00, 0.82, 0.42],
+      [0.36, 0.94, 0.54], [0.98, 0.42, 0.72], [0.80, 0.90, 1.00], [1.00, 0.56, 0.34],
+    ],
+  },
+  {
+    name: '赛博霓虹',
+    names: ['品红','激光青','电柠','烈焰','紫电','天青','金黄','赤红'],
+    colors: [
+      [1.00, 0.16, 0.62], [0.08, 0.95, 1.00], [0.68, 1.00, 0.20], [1.00, 0.42, 0.12],
+      [0.64, 0.26, 1.00], [0.24, 0.68, 1.00], [1.00, 0.90, 0.18], [1.00, 0.24, 0.28],
+    ],
+  },
+  {
+    name: '炽热星火',
+    names: ['白金','耀黄','赤橙','烈红','绛紫','幽蓝','冰青','玫瑰'],
+    colors: [
+      [1.00, 0.94, 0.76], [1.00, 0.78, 0.22], [1.00, 0.46, 0.16], [0.96, 0.22, 0.32],
+      [0.74, 0.26, 0.82], [0.32, 0.52, 1.00], [0.26, 0.88, 0.92], [1.00, 0.48, 0.66],
+    ],
+  },
+];
+
+const PRESETS = [
+  {
+    id: 'snakes',
+    name: '游动蛇群',
+    build(K) {
+      const r = createEmptyRule(K);
+      for (let a = 0; a < K; a++) {
+        for (let b = 0; b < K; b++) {
+          if (a === b) r[a][b] = 0.62;
+          else if (b === (a + 1) % K) r[a][b] = 0.82;
+          else if (b === (a - 1 + K) % K) r[a][b] = -0.32;
+          else r[a][b] = -0.18;
+        }
+      }
+      return r;
+    },
+  },
+  {
+    id: 'symbiosis',
+    name: '共生细胞',
+    build(K) {
+      // Paired core + smooth spherical membrane cells:
+      // Cores strongly self-cohere & repel other cores; membranes strongly hug their paired core
+      // while gently repelling same-type membranes so they spread evenly into a thin outer shell.
+      const r = createEmptyRule(K);
+      const half = Math.max(1, Math.floor(K / 2));
+      const memCount = Math.max(1, K - half);
+      for (let a = 0; a < K; a++) {
+        for (let b = 0; b < K; b++) {
+          if (a < half && b < half) {
+            r[a][b] = a === b ? 0.92 : -0.58;
+          } else if (a >= half && b < half) {
+            const paired = (a - half) === (b % memCount);
+            r[a][b] = paired ? 0.86 : -0.46;
+          } else if (a < half && b >= half) {
+            const paired = (b - half) === (a % memCount);
+            r[a][b] = paired ? 0.14 : -0.42;
+          } else {
+            // Membrane vs membrane: mild self-repulsion spreads membrane evenly around the core
+            r[a][b] = a === b ? -0.18 : -0.36;
+          }
+        }
+      }
+      return r;
+    },
+  },
+  {
+    id: 'vortex',
+    name: '螺旋星云',
+    build(K) {
+      const r = createEmptyRule(K);
+      for (let a = 0; a < K; a++) {
+        for (let b = 0; b < K; b++) {
+          const diff = (b - a + K) % K;
+          if (diff === 0) r[a][b] = 0.36;
+          else if (diff === 1) r[a][b] = 0.78;
+          else if (diff === 2) r[a][b] = 0.22;
+          else if (diff === K - 1) r[a][b] = -0.58;
+          else r[a][b] = -0.12;
+        }
+      }
+      return r;
+    },
+  },
+  {
+    id: 'crystals',
+    name: '分子晶格',
+    build(K) {
+      const r = createEmptyRule(K);
+      for (let a = 0; a < K; a++) {
+        for (let b = a; b < K; b++) {
+          const d = Math.min(b - a, K - (b - a));
+          let v = 0;
+          if (d === 0) v = 0.45;
+          else if (d === 1) v = 0.70;
+          else if (d === 2) v = -0.55;
+          else v = 0.18;
+          r[a][b] = r[b][a] = v;
+        }
+      }
+      return r;
+    },
+  },
+  {
+    id: 'ecosystem',
+    name: '捕食生态',
+    build(K) {
+      const r = createEmptyRule(K);
+      for (let a = 0; a < K; a++) {
+        for (let b = 0; b < K; b++) {
+          if (a === b) r[a][b] = a % 2 === 0 ? 0.55 : -0.15;
+          else if (b === (a + 1) % K) r[a][b] = 0.92;
+          else if (a === (b + 1) % K) r[a][b] = -0.78;
+          else r[a][b] = ((a + b) % 3 === 0) ? 0.28 : -0.22;
+        }
+      }
+      return r;
+    },
+  },
+  {
+    id: 'atoms',
+    name: '轨道壳层',
+    build(K) {
+      // Radial-gradient core-shell atom (true spherical concentric shells):
+      // Every shell is attracted toward the dense core (0) with strictly decreasing affinity by tier,
+      // and positively anchored by the core (zero rocket drift). Inner shells outcompete outer shells
+      // for the core surface, while mild same-shell repulsion spreads each tier into a 360-deg spherical shell.
+      const r = createEmptyRule(K);
+      const span = Math.max(1, K - 1);
+      for (let a = 0; a < K; a++) {
+        for (let b = 0; b < K; b++) {
+          if (a === 0 && b === 0) {
+            r[a][b] = 0.98; // Ultra-dense atomic nucleus
+          } else if (a === 0) {
+            // Nucleus gently anchors inner shells positively (stronger for inner tiers)
+            const t = (b - 1) / Math.max(1, K - 2);
+            r[a][b] = +(0.36 - t * 0.24).toFixed(2);
+          } else if (b === 0) {
+            // Shells attracted to nucleus with clear radial hierarchy (inner wins inner orbit)
+            const t = (a - 1) / Math.max(1, K - 2);
+            r[a][b] = +(0.90 - t * 0.52).toFixed(2);
+          } else if (a === b) {
+            // Mild self-repulsion spreads each shell evenly around the sphere
+            r[a][b] = -0.16;
+          } else if (Math.abs(a - b) === 1) {
+            // Adjacent shells softly cohere so outer tiers hug inner shells smoothly
+            const inner = Math.min(a, b);
+            r[a][b] = +(0.42 - (inner / span) * 0.16).toFixed(2);
+          } else {
+            // Non-adjacent shells gently stay out of each other's way without forming flat stacks
+            r[a][b] = -0.08;
+          }
+        }
+      }
+      return r;
+    },
+  },
+  {
+    id: 'random',
+    name: '随机涌现',
+    build(K) {
+      const r = createEmptyRule(K);
+      for (let a = 0; a < K; a++) {
+        for (let b = 0; b < K; b++) {
+          r[a][b] = +(Math.random() * 2 - 1).toFixed(2);
+        }
+      }
+      return r;
+    },
+  },
+];
+
+function createEmptyRule(K) {
+  return Array.from({ length: K }, () => Array(K).fill(0));
+}
+
+// ============================================================
+// 2. Simulation State (Pre-allocated TypedArrays -> Zero GC)
+// ============================================================
+const state = {
+  K: 6,
+  N: 20000,
+  paletteIdx: 0,
+  presetId: 'snakes',
+  radiusPx: 2.0,
+  speed: 1.0,
+  interactR: 0.12,
+  friction: 0.14,
+  forceScale: 1.0,
+  boundary: 'soft', // 'soft' | 'wrap'
+  style: 1,         // 0: Bio-Glow, 1: 3D Spheres, 2: Organic Membrane
+  showTrails: false,
+  showBox: true,
+  showMembrane: true,
+  wallClamp: true,
+  autoRotate: false,
+  paused: false,
+  zen: false,
+};
+
+let rule = createEmptyRule(state.K);
+const ruleFlat = new Float32Array(8 * 8);
+
+const pos = new Float32Array(MAX_N * 3);
+const vel = new Float32Array(MAX_N * 3);
+const col = new Float32Array(MAX_N * 3);
+const energy = new Float32Array(MAX_N);
+const typ = new Uint8Array(MAX_N);
+
+// Force accumulators (pre-allocated)
+const fxArr = new Float32Array(MAX_N);
+const fyArr = new Float32Array(MAX_N);
+const fzArr = new Float32Array(MAX_N);
+
+// Spatial hash linked list (pre-allocated)
+const cellHead = new Int32Array(MAX_CELLS);
+const cellNext = new Int32Array(MAX_N);
+
+// 3D Trail ring buffer
+const trailRing = new Float32Array(MAX_N * TRAIL_LEN * 3);
+const trailVerts = new Float32Array(MAX_N * (TRAIL_LEN - 1) * 2 * 7); // x,y,z, r,g,b,a
+let trailHead = 0;
+let trailFilled = 1;
+let trailSampleTick = 0;
+let trailVertexCount = 0;
+
+// Interactive 3D gravity attractor (Shift+Left or Right drag)
+const attractor = { active: false, x: 0, y: 0, z: 0, strength: 0 };
+
+// Camera with smooth inertial damping + off-axis framing shift
+const cam = {
+  yaw: 0.62, pitch: 0.36, dist: 4.15,
+  tYaw: 0.62, tPitch: 0.36, tDist: 4.15,
+  shiftX: 0, shiftY: 0,
+  tShiftX: 0, tShiftY: 0,
+  dragging: false,
+};
+
+function syncRuleFlat() {
+  const K = state.K;
+  for (let a = 0; a < K; a++) {
+    for (let b = 0; b < K; b++) {
+      ruleFlat[a * K + b] = rule[a][b];
+    }
+  }
+  gpuDirty.rules = true;
+}
+
+function syncColors(from = 0, to = state.N) {
+  const pal = PALETTES[state.paletteIdx].colors;
+  for (let i = from; i < to; i++) {
+    const c = pal[typ[i] % pal.length];
+    const i3 = i * 3;
+    col[i3] = c[0];
+    col[i3 + 1] = c[1];
+    col[i3 + 2] = c[2];
+  }
+  gpuDirty.colors = true;
+}
+
+function initParticleRange(from, to) {
+  const K = state.K;
+  for (let i = from; i < to; i++) {
+    typ[i] = i % K;
+    const i3 = i * 3;
+    // Uniform distribution inside a soft sphere-cube hybrid for organic initial shape
+    const x = (Math.random() * 2 - 1) * 0.78;
+    const y = (Math.random() * 2 - 1) * 0.78;
+    const z = (Math.random() * 2 - 1) * 0.78;
+    pos[i3] = x;
+    pos[i3 + 1] = y;
+    pos[i3 + 2] = z;
+    vel[i3] = vel[i3 + 1] = vel[i3 + 2] = 0;
+    energy[i] = 0;
+    // Initialize all trail slots to initial position
+    const base = i * TRAIL_LEN * 3;
+    for (let s = 0; s < TRAIL_LEN; s++) {
+      const o = base + s * 3;
+      trailRing[o] = x;
+      trailRing[o + 1] = y;
+      trailRing[o + 2] = z;
+    }
+  }
+  syncColors(from, to);
+}
+
+function resetParticles() {
+  trailHead = 0;
+  trailFilled = 1;
+  initParticleRange(0, state.N);
+  gpuDirty.positions = true;
+  gpuDirty.types = true;
+  gpuDirty.trails = true;
+  markDirty();
+}
+
+function setParticleCount(newN) {
+  newN = Math.max(200, Math.min(MAX_N, Math.round(newN / 100) * 100));
+  const oldN = state.N;
+  state.N = newN;
+  if (newN > oldN) {
+    initParticleRange(oldN, newN);
+  }
+  gpuDirty.positions = true;
+  gpuDirty.colors = true;
+  gpuDirty.types = true;
+  gpuDirty.trails = true;
+  updateStatsUI();
+  markDirty();
+}
+
+function applyPulseBurst() {
+  if (renderPath === 'webgpu') {
+    pendingPulse = true;
+    markDirty();
+    return;
+  }
+  const N = state.N;
+  for (let i = 0; i < N; i++) {
+    const i3 = i * 3;
+    const x = pos[i3], y = pos[i3 + 1], z = pos[i3 + 2];
+    const r = Math.hypot(x, y, z) + 0.08;
+    // Outward radial + slight swirl impulse
+    const radial = 0.022 / (r + 0.35);
+    vel[i3]     += (x / r) * radial - (z / r) * 0.012;
+    vel[i3 + 1] += (y / r) * radial + (Math.random() - 0.5) * 0.012;
+    vel[i3 + 2] += (z / r) * radial + (x / r) * 0.012;
+  }
+  markDirty();
+}
+
+// ============================================================
+// 3. High-Performance 3D Spatial-Grid Physics Step
+// ============================================================
+function stepPhysics(dtStep = 1.0) {
+  if (dtStep <= 0) return;
+  const N = state.N;
+  const K = state.K;
+  const R = state.interactR;
+  const R2 = R * R;
+  const rMin = R * 0.25;
+  const invRMin = 1.0 / rMin;
+  const sumR = R + rMin;
+  const invSpanR = 1.0 / (R - rMin);
+  const repulseStrength = 1.35;
+  const isWrap = state.boundary === 'wrap';
+
+  // Grid dimension strictly >= 4 so half-neighbor periodic offsets never collide
+  const G = Math.max(4, Math.min(MAX_GRID_DIM, Math.floor(2.0 / R)));
+  const G2 = G * G;
+  const totalCells = G2 * G;
+  const invCell = G * 0.5; // maps [-1, 1] -> [0, G]
+
+  // Clear force accumulators and cell heads
+  fxArr.fill(0, 0, N);
+  fyArr.fill(0, 0, N);
+  fzArr.fill(0, 0, N);
+  cellHead.fill(-1, 0, totalCells);
+
+  // Assign particles into spatial cells
+  for (let i = 0; i < N; i++) {
+    const i3 = i * 3;
+    let cx = ((pos[i3] + 1.0) * invCell) | 0;
+    let cy = ((pos[i3 + 1] + 1.0) * invCell) | 0;
+    let cz = ((pos[i3 + 2] + 1.0) * invCell) | 0;
+    if (cx < 0) cx = 0; else if (cx >= G) cx = G - 1;
+    if (cy < 0) cy = 0; else if (cy >= G) cy = G - 1;
+    if (cz < 0) cz = 0; else if (cz >= G) cz = G - 1;
+    const cid = cx + cy * G + cz * G2;
+    cellNext[i] = cellHead[cid];
+    cellHead[cid] = i;
+  }
+
+  // Pairwise interaction via cell linked lists + half-neighbor symmetry
+  for (let cz = 0; cz < G; cz++) {
+    const czOff = cz * G2;
+    for (let cy = 0; cy < G; cy++) {
+      const cyOff = czOff + cy * G;
+      for (let cx = 0; cx < G; cx++) {
+        const cid = cyOff + cx;
+        const headA = cellHead[cid];
+        if (headA === -1) continue;
+
+        // (A) Interactions within the same cell (i vs j following i in list)
+        for (let i = headA; i !== -1; i = cellNext[i]) {
+          const i3 = i * 3;
+          const xi = pos[i3], yi = pos[i3 + 1], zi = pos[i3 + 2];
+          const ti = typ[i], tiK = ti * K;
+          let fxi = 0, fyi = 0, fzi = 0;
+
+          for (let j = cellNext[i]; j !== -1; j = cellNext[j]) {
+            const j3 = j * 3;
+            const dx = pos[j3] - xi;
+            const dy = pos[j3 + 1] - yi;
+            const dz = pos[j3 + 2] - zi;
+            const d2 = dx * dx + dy * dy + dz * dz;
+            if (d2 >= R2 || d2 < 1e-8) continue;
+
+            const d = Math.sqrt(d2);
+            const invD = 1.0 / d;
+            const ux = dx * invD, uy = dy * invD, uz = dz * invD;
+            let fi, fj;
+            if (d < rMin) {
+              const rep = (d * invRMin - 1.0) * repulseStrength;
+              fi = rep;
+              fj = rep;
+            } else {
+              const tri = 1.0 - Math.abs(2.0 * d - sumR) * invSpanR;
+              const tj = typ[j];
+              fi = ruleFlat[tiK + tj] * tri;
+              fj = ruleFlat[tj * K + ti] * tri;
+            }
+            fxi += ux * fi; fyi += uy * fi; fzi += uz * fi;
+            fxArr[j] -= ux * fj; fyArr[j] -= uy * fj; fzArr[j] -= uz * fj;
+          }
+          fxArr[i] += fxi; fyArr[i] += fyi; fzArr[i] += fzi;
+        }
+
+        // (B) Interactions with the 13 forward neighboring cells
+        for (let h = 0; h < 13; h++) {
+          const off = HALF_NEIGHBORS[h];
+          let nx = cx + off[0];
+          let ny = cy + off[1];
+          let nz = cz + off[2];
+          let sx = 0.0, sy = 0.0, sz = 0.0;
+
+          if (isWrap) {
+            if (nx < 0) { nx = G - 1; sx = -2.0; } else if (nx >= G) { nx = 0; sx = 2.0; }
+            if (ny < 0) { ny = G - 1; sy = -2.0; } else if (ny >= G) { ny = 0; sy = 2.0; }
+            if (nz < 0) { nz = G - 1; sz = -2.0; } else if (nz >= G) { nz = 0; sz = 2.0; }
+          } else {
+            if (nx < 0 || nx >= G || ny < 0 || ny >= G || nz < 0 || nz >= G) continue;
+          }
+
+          const headB = cellHead[nx + ny * G + nz * G2];
+          if (headB === -1) continue;
+
+          for (let i = headA; i !== -1; i = cellNext[i]) {
+            const i3 = i * 3;
+            const xi = pos[i3] - sx;
+            const yi = pos[i3 + 1] - sy;
+            const zi = pos[i3 + 2] - sz;
+            const ti = typ[i], tiK = ti * K;
+            let fxi = 0, fyi = 0, fzi = 0;
+
+            for (let j = headB; j !== -1; j = cellNext[j]) {
+              const j3 = j * 3;
+              const dx = pos[j3] - xi;
+              const dy = pos[j3 + 1] - yi;
+              const dz = pos[j3 + 2] - zi;
+              const d2 = dx * dx + dy * dy + dz * dz;
+              if (d2 >= R2 || d2 < 1e-8) continue;
+
+              const d = Math.sqrt(d2);
+              const invD = 1.0 / d;
+              const ux = dx * invD, uy = dy * invD, uz = dz * invD;
+              let fi, fj;
+              if (d < rMin) {
+                const rep = (d * invRMin - 1.0) * repulseStrength;
+                fi = rep;
+                fj = rep;
+              } else {
+                const tri = 1.0 - Math.abs(2.0 * d - sumR) * invSpanR;
+                const tj = typ[j];
+                fi = ruleFlat[tiK + tj] * tri;
+                fj = ruleFlat[tj * K + ti] * tri;
+              }
+              fxi += ux * fi; fyi += uy * fi; fzi += uz * fi;
+              fxArr[j] -= ux * fj; fyArr[j] -= uy * fj; fzArr[j] -= uz * fj;
+            }
+            fxArr[i] += fxi; fyArr[i] += fyi; fzArr[i] += fzi;
+          }
+        }
+      }
+    }
+  }
+
+  // Integrate velocities & positions with boundary handling and velocity clamping
+  // Normalize force subtly with sqrt(1000 / N) so dense scenes don't explode
+  const densityComp = Math.min(1.35, Math.max(0.55, Math.sqrt(1000 / Math.max(200, N))));
+  const rComp = Math.min(1.2, Math.max(0.45, R / 0.22));
+  const fMul = 0.0115 * state.forceScale * densityComp * rComp * dtStep;
+  const damp = Math.pow(1.0 - state.friction, dtStep);
+  const maxVel = Math.min(0.028, rMin * 0.32);
+  const maxVel2 = maxVel * maxVel;
+  const fSat = 16.0;
+  const B = 0.84;
+  const wallStiff = 7.5;
+  simTime += dtStep * 0.0167;
+  if (state.showMembrane) {
+    const memDecay = Math.pow(isWrap ? 0.80 : 0.88, dtStep);
+    for (let f = 0; f < 6; f++) {
+      const base = f * MEM_FACE_VERTS;
+      for (let j = 0; j < MEM_GRID; j++) {
+        const jU = j > 0 ? j - 1 : j;
+        const jD = j < MEM_GRID - 1 ? j + 1 : j;
+        for (let i = 0; i < MEM_GRID; i++) {
+          const iL = i > 0 ? i - 1 : i;
+          const iR = i < MEM_GRID - 1 ? i + 1 : i;
+          const idx = base + j * MEM_GRID + i;
+          const avg = memField[idx] * 0.56 +
+            (memField[base + j * MEM_GRID + iL] + memField[base + j * MEM_GRID + iR] +
+             memField[base + jU * MEM_GRID + i] + memField[base + jD * MEM_GRID + i]) * 0.11;
+          memFieldTmp[idx] = avg * memDecay;
+        }
+      }
+    }
+    memField.set(memFieldTmp);
+  }
+
+  for (let i = 0; i < N; i++) {
+    const i3 = i * 3;
+    let x = pos[i3], y = pos[i3 + 1], z = pos[i3 + 2];
+    let fx = fxArr[i], fy = fyArr[i], fz = fzArr[i];
+
+    if (!isWrap) {
+      // Smooth nonlinear soft boundary keeping particles comfortably inside [-0.985, 0.985]
+      if (x > B)  { const e = x - B;  fx -= (e + 4.0 * e * e) * wallStiff; }
+      else if (x < -B) { const e = -B - x; fx += (e + 4.0 * e * e) * wallStiff; }
+      if (y > B)  { const e = y - B;  fy -= (e + 4.0 * e * e) * wallStiff; }
+      else if (y < -B) { const e = -B - y; fy += (e + 4.0 * e * e) * wallStiff; }
+      if (z > B)  { const e = z - B;  fz -= (e + 4.0 * e * e) * wallStiff; }
+      else if (z < -B) { const e = -B - z; fz += (e + 4.0 * e * e) * wallStiff; }
+    }
+
+    // Optional interactive 3D gravity well / swirl
+    if (attractor.active) {
+      const adx = attractor.x - x, ady = attractor.y - y, adz = attractor.z - z;
+      const ad2 = adx * adx + ady * ady + adz * adz + 0.04;
+      const ad = Math.sqrt(ad2);
+      const pull = attractor.strength / (ad2 + 0.08);
+      fx += (adx / ad) * pull;
+      fy += (ady / ad) * pull;
+      fz += (adz / ad) * pull;
+    }
+
+    // Soft force saturation prevents dense clusters from overshooting & hopping
+    const fMag2 = fx * fx + fy * fy + fz * fz;
+    if (fMag2 > 1e-10) {
+      const fMag = Math.sqrt(fMag2);
+      const fScale = 1.0 / (1.0 + fMag / fSat);
+      fx *= fScale; fy *= fScale; fz *= fScale;
+    }
+
+    let vx = (vel[i3] + fx * fMul) * damp;
+    let vy = (vel[i3 + 1] + fy * fMul) * damp;
+    let vz = (vel[i3 + 2] + fz * fMul) * damp;
+
+    const v2 = vx * vx + vy * vy + vz * vz;
+    if (v2 > maxVel2) {
+      const s = maxVel / Math.sqrt(v2);
+      vx *= s; vy *= s; vz *= s;
+      energy[i] = 1.0;
+    } else {
+      energy[i] = Math.min(1.0, Math.sqrt(v2) / maxVel);
+    }
+
+    x += vx * dtStep; y += vy * dtStep; z += vz * dtStep;
+
+    if (isWrap) {
+      if (x > 1.0) {
+        if (state.showMembrane) { const u = (z + 1) * 0.5, v = (y + 1) * 0.5; splatMembrane(3, u, v, 0.30); splatMembrane(2, u, v, 0.30); }
+        x -= 2.0;
+      } else if (x < -1.0) {
+        if (state.showMembrane) { const u = (z + 1) * 0.5, v = (y + 1) * 0.5; splatMembrane(2, u, v, 0.30); splatMembrane(3, u, v, 0.30); }
+        x += 2.0;
+      }
+      if (y > 1.0) {
+        if (state.showMembrane) { const u = (x + 1) * 0.5, v = (z + 1) * 0.5; splatMembrane(5, u, v, 0.30); splatMembrane(4, u, v, 0.30); }
+        y -= 2.0;
+      } else if (y < -1.0) {
+        if (state.showMembrane) { const u = (x + 1) * 0.5, v = (z + 1) * 0.5; splatMembrane(4, u, v, 0.30); splatMembrane(5, u, v, 0.30); }
+        y += 2.0;
+      }
+      if (z > 1.0) {
+        if (state.showMembrane) { const u = (x + 1) * 0.5, v = (y + 1) * 0.5; splatMembrane(1, u, v, 0.30); splatMembrane(0, u, v, 0.30); }
+        z -= 2.0;
+      } else if (z < -1.0) {
+        if (state.showMembrane) { const u = (x + 1) * 0.5, v = (y + 1) * 0.5; splatMembrane(0, u, v, 0.30); splatMembrane(1, u, v, 0.30); }
+        z += 2.0;
+      }
+    } else {
+      if (state.showMembrane) {
+        const sAmp = 0.11 * dtStep;
+        if (x > 0.80) splatMembrane(3, (z + 1) * 0.5, (y + 1) * 0.5, Math.min(1, (x - 0.80) / 0.19) * sAmp);
+        else if (x < -0.80) splatMembrane(2, (z + 1) * 0.5, (y + 1) * 0.5, Math.min(1, (-0.80 - x) / 0.19) * sAmp);
+        if (y > 0.80) splatMembrane(5, (x + 1) * 0.5, (z + 1) * 0.5, Math.min(1, (y - 0.80) / 0.19) * sAmp);
+        else if (y < -0.80) splatMembrane(4, (x + 1) * 0.5, (z + 1) * 0.5, Math.min(1, (-0.80 - y) / 0.19) * sAmp);
+        if (z > 0.80) splatMembrane(1, (x + 1) * 0.5, (y + 1) * 0.5, Math.min(1, (z - 0.80) / 0.19) * sAmp);
+        else if (z < -0.80) splatMembrane(0, (x + 1) * 0.5, (y + 1) * 0.5, Math.min(1, (-0.80 - z) / 0.19) * sAmp);
+      }
+      if (state.wallClamp) {
+        if (x > 0.99) { x = 0.99; vx *= -0.4; } else if (x < -0.99) { x = -0.99; vx *= -0.4; }
+        if (y > 0.99) { y = 0.99; vy *= -0.4; } else if (y < -0.99) { y = -0.99; vy *= -0.4; }
+        if (z > 0.99) { z = 0.99; vz *= -0.4; } else if (z < -0.99) { z = -0.99; vz *= -0.4; }
+      }
+    }
+
+    vel[i3] = vx; vel[i3 + 1] = vy; vel[i3 + 2] = vz;
+    pos[i3] = x; pos[i3 + 1] = y; pos[i3 + 2] = z;
+  }
+
+  // Record 3D trail sample every 2.0 physics time units for consistent graceful curves at any speed
+  trailSampleTick += dtStep;
+  if (trailSampleTick >= 2.0) {
+    trailSampleTick -= 2.0;
+    if (trailSampleTick >= 2.0) trailSampleTick = 0;
+    trailHead = (trailHead + 1) % TRAIL_LEN;
+    if (trailFilled < TRAIL_LEN) trailFilled++;
+    const headOff = trailHead * 3;
+    for (let i = 0; i < N; i++) {
+      const i3 = i * 3;
+      const dst = i * TRAIL_LEN * 3 + headOff;
+      trailRing[dst] = pos[i3];
+      trailRing[dst + 1] = pos[i3 + 1];
+      trailRing[dst + 2] = pos[i3 + 2];
+    }
+    gpuDirty.trails = true;
+  }
+
+  gpuDirty.positions = true;
+}
+
+function buildTrailBuffer() {
+  const N = state.N;
+  const segs = trailFilled - 1;
+  if (segs <= 0) { trailVertexCount = 0; return; }
+  let w = 0;
+  for (let i = 0; i < N; i++) {
+    const c3 = i * 3;
+    const cr = col[c3], cg = col[c3 + 1], cb = col[c3 + 2];
+    const base = i * TRAIL_LEN * 3;
+    for (let s = 0; s < segs; s++) {
+      const idx0 = (trailHead - s + TRAIL_LEN) % TRAIL_LEN;
+      const idx1 = (trailHead - s - 1 + TRAIL_LEN) % TRAIL_LEN;
+      const o0 = base + idx0 * 3;
+      const o1 = base + idx1 * 3;
+      const x0 = trailRing[o0], y0 = trailRing[o0 + 1], z0 = trailRing[o0 + 2];
+      const x1 = trailRing[o1], y1 = trailRing[o1 + 1], z1 = trailRing[o1 + 2];
+      const dx = x0 - x1, dy = y0 - y1, dz = z0 - z1;
+      const d2 = dx * dx + dy * dy + dz * dz;
+      // Skip wrapped jumps across periodic walls or nearly stationary dots
+      if (d2 > 0.36 || d2 < 1e-7) continue;
+      const a0 = (1.0 - s / segs) * 0.44;
+      const a1 = (1.0 - (s + 1) / segs) * 0.44;
+      trailVerts[w++] = x0; trailVerts[w++] = y0; trailVerts[w++] = z0;
+      trailVerts[w++] = cr; trailVerts[w++] = cg; trailVerts[w++] = cb; trailVerts[w++] = a0;
+      trailVerts[w++] = x1; trailVerts[w++] = y1; trailVerts[w++] = z1;
+      trailVerts[w++] = cr; trailVerts[w++] = cg; trailVerts[w++] = cb; trailVerts[w++] = a1;
+    }
+  }
+  trailVertexCount = w / 7;
+}
+
+// ============================================================
+// 4. WebGL2 -> WebGL1(Instanced) -> WebGL1(Points) Renderer
+// ============================================================
+const cv = document.getElementById('c');
+const overlay = document.getElementById('overlay');
+const overlayTitle = document.getElementById('overlayTitle');
+const overlayMsg = document.getElementById('overlayMsg');
+
+let gl = null;
+let isWebGL2 = false;
+let hasHDR = false;
+let instExt = null;
+let renderPath = 'none'; // 'webgl2' | 'instanced' | 'points'
+let maxPointSize = 64.0;
+let contextLost = false;
+let W = 1, H = 1, DPR = 1;
+
+const gpuDirty = { positions: true, colors: true, types: true, trails: true, rules: true };
+let pendingPulse = false;
+let R_RES = null; // All GPU programs & buffers
+let hdrFBO = null, hdrTex = null, hdrDepth = null, hdrW = 0, hdrH = 0;
+
+// Reusable matrices (zero per-frame allocation)
+const mView = new Float32Array(16);
+const mProj = new Float32Array(16);
+const mVP = new Float32Array(16);
+
+// Static box geometry: 12 cube edges + 6 separate face grids (for smart back-face fade)
+const CUBE_VERTS = [
+  [-1,-1,-1],[ 1,-1,-1],[ 1, 1,-1],[-1, 1,-1],
+  [-1,-1, 1],[ 1,-1, 1],[ 1, 1, 1],[-1, 1, 1],
+];
+const CUBE_EDGES = [
+  [0,1],[1,2],[2,3],[3,0],
+  [4,5],[5,6],[6,7],[7,4],
+  [0,4],[1,5],[2,6],[3,7],
+];
+const FACE_NORMALS = [
+  [ 0, 0,-1], [ 0, 0, 1],
+  [-1, 0, 0], [ 1, 0, 0],
+  [ 0,-1, 0], [ 0, 1, 0],
+];
+
+function createStaticBoxData() {
+  const edgeArr = [];
+  for (const [a, b] of CUBE_EDGES) {
+    edgeArr.push(...CUBE_VERTS[a], ...CUBE_VERTS[b]);
+  }
+  const faceArr = [];
+  const ticks = [-0.75, -0.5, -0.25, 0.0, 0.25, 0.5, 0.75];
+  // 0: z = -1
+  for (const t of ticks) faceArr.push(-1,t,-1, 1,t,-1, t,-1,-1, t,1,-1);
+  // 1: z = +1
+  for (const t of ticks) faceArr.push(-1,t, 1, 1,t, 1, t,-1, 1, t,1, 1);
+  // 2: x = -1
+  for (const t of ticks) faceArr.push(-1,-1,t,-1,1,t, -1,t,-1,-1,t,1);
+  // 3: x = +1
+  for (const t of ticks) faceArr.push( 1,-1,t, 1,1,t,  1,t,-1, 1,t,1);
+  // 4: y = -1
+  for (const t of ticks) faceArr.push(-1,-1,t, 1,-1,t, t,-1,-1, t,-1,1);
+  // 5: y = +1
+  for (const t of ticks) faceArr.push(-1, 1,t, 1, 1,t, t, 1,-1, t, 1,1);
+
+  return {
+    edges: new Float32Array(edgeArr),
+    faces: new Float32Array(faceArr),
+    vertsPerFace: ticks.length * 4, // 12 vertices = 6 lines per face
+  };
+}
+const BOX_DATA = createStaticBoxData();
+
+const MEM_GRID = 48;
+const MEM_FACE_VERTS = MEM_GRID * MEM_GRID;
+const MEM_TOTAL_VERTS = 6 * MEM_FACE_VERTS;
+const memField = new Float32Array(MEM_TOTAL_VERTS);
+const memFieldTmp = new Float32Array(MEM_TOTAL_VERTS);
+let simTime = 0;
+
+function splatMembrane(face, u, v, amt) {
+  const gx = Math.max(0, Math.min(MEM_GRID - 1.001, u * (MEM_GRID - 1)));
+  const gy = Math.max(0, Math.min(MEM_GRID - 1.001, v * (MEM_GRID - 1)));
+  const ix = gx | 0, iy = gy | 0;
+  const fx = gx - ix, fy = gy - iy;
+  const base = face * MEM_FACE_VERTS + iy * MEM_GRID + ix;
+  memField[base] = Math.min(1.5, memField[base] + amt * (1 - fx) * (1 - fy));
+  memField[base + 1] = Math.min(1.5, memField[base + 1] + amt * fx * (1 - fy));
+  memField[base + MEM_GRID] = Math.min(1.5, memField[base + MEM_GRID] + amt * (1 - fx) * fy);
+  memField[base + MEM_GRID + 1] = Math.min(1.5, memField[base + MEM_GRID + 1] + amt * fx * fy);
+}
+
+function createMembraneMesh() {
+  const verts = new Float32Array(MEM_TOTAL_VERTS * 8); // px,py,pz, nx,ny,nz, u,v
+  const indices = new Uint16Array(6 * (MEM_GRID - 1) * (MEM_GRID - 1) * 6);
+  let vw = 0, iw = 0;
+  for (let f = 0; f < 6; f++) {
+    const n = FACE_NORMALS[f];
+    const baseV = f * MEM_FACE_VERTS;
+    for (let j = 0; j < MEM_GRID; j++) {
+      const v = j / (MEM_GRID - 1);
+      const b = v * 2 - 1;
+      for (let i = 0; i < MEM_GRID; i++) {
+        const u = i / (MEM_GRID - 1);
+        const a = u * 2 - 1;
+        let px = 0, py = 0, pz = 0;
+        if (f === 0)      { px = a; py = b; pz = -1; }
+        else if (f === 1) { px = a; py = b; pz =  1; }
+        else if (f === 2) { px = -1; py = b; pz = a; }
+        else if (f === 3) { px =  1; py = b; pz = a; }
+        else if (f === 4) { px = a; py = -1; pz = b; }
+        else              { px = a; py =  1; pz = b; }
+        verts[vw++] = px; verts[vw++] = py; verts[vw++] = pz;
+        verts[vw++] = n[0]; verts[vw++] = n[1]; verts[vw++] = n[2];
+        verts[vw++] = u; verts[vw++] = v;
+      }
+    }
+    for (let j = 0; j < MEM_GRID - 1; j++) {
+      for (let i = 0; i < MEM_GRID - 1; i++) {
+        const i0 = baseV + j * MEM_GRID + i;
+        const i1 = i0 + 1;
+        const i2 = i0 + MEM_GRID;
+        const i3 = i2 + 1;
+        indices[iw++] = i0; indices[iw++] = i1; indices[iw++] = i2;
+        indices[iw++] = i1; indices[iw++] = i3; indices[iw++] = i2;
+      }
+    }
+  }
+  return { verts, indices, indexCount: iw };
+}
+const MEM_MESH = createMembraneMesh();
+
+const QUAD_VERTS = new Float32Array([
+  -1, -1,   1, -1,  -1,  1,
+  -1,  1,   1, -1,   1,  1,
+]);
+
+function compileShader(type, src) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    const log = gl.getShaderInfoLog(s);
+    gl.deleteShader(s);
+    throw new Error('Shader compile error: ' + log);
+  }
+  return s;
+}
+
+function linkProgram(vsSrc, fsSrc) {
+  const p = gl.createProgram();
+  const vs = compileShader(gl.VERTEX_SHADER, vsSrc);
+  const fs = compileShader(gl.FRAGMENT_SHADER, fsSrc);
+  gl.attachShader(p, vs);
+  gl.attachShader(p, fs);
+  gl.linkProgram(p);
+  gl.deleteShader(vs);
+  gl.deleteShader(fs);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    const log = gl.getProgramInfoLog(p);
+    gl.deleteProgram(p);
+    throw new Error('Program link error: ' + log);
+  }
+  return p;
+}
+
+function initGLContext() {
+  const opts = { antialias: true, alpha: false, depth: true, powerPreference: 'high-performance' };
+  gl = cv.getContext('webgl2', opts);
+  if (gl) {
+    isWebGL2 = true;
+    renderPath = 'webgl2';
+    hasHDR = !!(gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float'));
+  } else {
+    gl = cv.getContext('webgl', opts) || cv.getContext('experimental-webgl', opts);
+    if (!gl) {
+      showOverlay('无法启动 WebGL', '当前浏览器未开启或不支持 WebGL，请启用硬件加速或更换现代浏览器。');
+      return false;
+    }
+    isWebGL2 = false;
+    hasHDR = false;
+    instExt = gl.getExtension('ANGLE_instanced_arrays');
+    renderPath = instExt ? 'instanced' : 'points';
+  }
+  const range = gl.getParameter(gl.ALIASED_POINT_SIZE_RANGE);
+  if (range && range.length >= 2) maxPointSize = Math.max(16, range[1]);
+  return true;
+}
+
+function buildGPUResources() {
+  // ---- 1. Line Program (Box edges & smart back-face grid) ----
+  const lineVS = `
+    precision highp float;
+    attribute vec3 aPos;
+    uniform mat4 uVP;
+    void main() {
+      gl_Position = uVP * vec4(aPos, 1.0);
+    }`;
+  const lineFS = `
+    precision mediump float;
+    uniform vec4 uColor;
+    void main() {
+      gl_FragColor = uColor;
+    }`;
+  const progLine = linkProgram(lineVS, lineFS);
+
+  // ---- 2. Trail Program (3D Motion Trails) ----
+  const trailVS = `
+    precision highp float;
+    attribute vec3 aPos;
+    attribute vec4 aCol;
+    uniform mat4 uView;
+    uniform mat4 uProj;
+    varying vec4 vCol;
+    varying float vDepth;
+    void main() {
+      vec4 vp = uView * vec4(aPos, 1.0);
+      vDepth = -vp.z;
+      vCol = aCol;
+      gl_Position = uProj * vp;
+    }`;
+  const trailFS = `
+    precision mediump float;
+    varying vec4 vCol;
+    varying float vDepth;
+    uniform vec2 uFogRange;
+    void main() {
+      float fog = mix(1.0, 0.25, smoothstep(uFogRange.x, uFogRange.y, vDepth));
+      gl_FragColor = vec4(vCol.rgb, vCol.a * fog);
+    }`;
+  const progTrail = linkProgram(trailVS, trailFS);
+
+  // ---- 3. Particle Program (Instanced Billboard Quads or gl.POINTS fallback) ----
+  let progPart;
+  if (renderPath === 'webgl2') {
+    const partVS2 = `#version 300 es
+      precision highp float;
+      in vec2 aQuad;
+      in vec3 aPos;
+      in vec3 aCol;
+      in float aEnergy;
+      uniform mat4 uView;
+      uniform mat4 uProj;
+      uniform float uWorldRadius;
+      out vec2 vUv;
+      out vec3 vCol;
+      out float vEnergy;
+      out float vViewZ;
+      out float vRadius;
+      void main() {
+        vec4 vp = uView * vec4(aPos, 1.0);
+        // Prevent extreme full-screen overdraw when camera zooms inside a particle
+        float r = min(uWorldRadius, max(0.008, (-vp.z) * 0.24));
+        vUv = aQuad;
+        vCol = aCol;
+        vEnergy = aEnergy;
+        vViewZ = vp.z;
+        vRadius = r;
+        vp.xy += aQuad * r;
+        gl_Position = uProj * vp;
+      }`;
+    const partFS2 = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      in vec3 vCol;
+      in float vEnergy;
+      in float vViewZ;
+      in float vRadius;
+      uniform mat4 uProj;
+      uniform int uStyle;
+      uniform vec2 uFogRange;
+      out vec4 outColor;
+      void main() {
+        float r2 = dot(vUv, vUv);
+        if (r2 > 1.0) discard;
+        float depth = -vViewZ;
+        float fog = mix(1.0, 0.26, smoothstep(uFogRange.x, uFogRange.y, depth));
+
+        if (uStyle == 0) {
+          // Bio-Glow: jewel-like crisp core + delicate nebula halo (paired with HDR ACES tone mapping)
+          float core = exp(-r2 * 16.5);
+          float halo = exp(-r2 * 3.6) * 0.30;
+          float boost = 0.85 + vEnergy * 0.55;
+          vec3 rgb = mix(vCol * 1.18, vec3(1.0, 0.99, 0.96), core * 0.30) * boost;
+          float a = clamp((core * 0.72 + halo) * fog, 0.0, 1.0);
+          outColor = vec4(rgb, a * 0.52);
+        } else if (uStyle == 1) {
+          // 3D Crystal Sphere with exact sphere depth occlusion
+          float nz = sqrt(max(0.0, 1.0 - r2));
+          vec3 N = vec3(vUv.x, vUv.y, nz);
+          vec3 L1 = normalize(vec3(0.45, 0.72, 0.85));
+          vec3 L2 = normalize(vec3(-0.65, -0.35, 0.45));
+          vec3 V  = vec3(0.0, 0.0, 1.0);
+          vec3 H  = normalize(L1 + V);
+
+          float diff1 = max(dot(N, L1), 0.0);
+          float diff2 = max(dot(N, L2), 0.0) * 0.28;
+          float spec  = pow(max(dot(N, H), 0.0), 42.0) * 0.85;
+          float rim   = pow(1.0 - nz, 2.6) * (0.45 + vEnergy * 0.4);
+
+          vec3 base = vCol * (0.20 + diff1 * 0.82 + diff2);
+          vec3 rgb = base + vec3(0.95, 0.98, 1.0) * spec + vCol * rim;
+          // Subtle depth fog into deep space background
+          rgb = mix(vec3(0.025, 0.038, 0.072), rgb, fog);
+          float aa = smoothstep(1.0, 0.85, r2);
+
+          // Exact spherical surface depth in clip space
+          float zSurf = vViewZ + nz * vRadius;
+          float clipZ = uProj[2][2] * zSurf + uProj[3][2];
+          float clipW = -zSurf;
+          gl_FragDepth = clamp((clipZ / max(0.01, clipW)) * 0.5 + 0.5, 0.0, 1.0);
+          outColor = vec4(rgb, aa);
+        } else {
+          // Organic Cell Membrane: translucent glowing cytoplasm + luminous wall
+          float r = sqrt(r2);
+          float wall = exp(-pow((r - 0.78) * 6.5, 2.0)) * 0.82;
+          float nucleus = exp(-r2 * 14.0) * (0.85 + vEnergy * 0.4);
+          float body = smoothstep(1.0, 0.65, r) * 0.24;
+          vec3 rgb = vCol * (body + wall * 1.15) + mix(vCol, vec3(1.0), 0.55) * nucleus;
+          rgb = mix(vec3(0.02, 0.035, 0.068), rgb, fog);
+          float a = clamp((body + wall + nucleus) * smoothstep(1.0, 0.9, r), 0.0, 0.95);
+          outColor = vec4(rgb, a);
+        }
+      }`;
+    progPart = linkProgram(partVS2, partFS2);
+  } else if (renderPath === 'instanced') {
+    const partVS1 = `
+      precision highp float;
+      attribute vec2 aQuad;
+      attribute vec3 aPos;
+      attribute vec3 aCol;
+      attribute float aEnergy;
+      uniform mat4 uView;
+      uniform mat4 uProj;
+      uniform float uWorldRadius;
+      varying vec2 vUv;
+      varying vec3 vCol;
+      varying float vEnergy;
+      varying float vViewZ;
+      void main() {
+        vec4 vp = uView * vec4(aPos, 1.0);
+        float r = min(uWorldRadius, max(0.008, (-vp.z) * 0.24));
+        vUv = aQuad;
+        vCol = aCol;
+        vEnergy = aEnergy;
+        vViewZ = vp.z;
+        vp.xy += aQuad * r;
+        gl_Position = uProj * vp;
+      }`;
+    progPart = linkProgram(partVS1, makeWebGL1ParticleFS());
+  } else {
+    // Pure WebGL1 gl.POINTS fallback
+    const partVSPts = `
+      precision highp float;
+      attribute vec3 aPos;
+      attribute vec3 aCol;
+      attribute float aEnergy;
+      uniform mat4 uView;
+      uniform mat4 uProj;
+      uniform float uWorldRadius;
+      uniform float uViewportH;
+      uniform float uMaxPt;
+      varying vec3 vCol;
+      varying float vEnergy;
+      varying float vViewZ;
+      void main() {
+        vec4 vp = uView * vec4(aPos, 1.0);
+        vCol = aCol;
+        vEnergy = aEnergy;
+        vViewZ = vp.z;
+        gl_Position = uProj * vp;
+        float px = uProj[1][1] * uWorldRadius * uViewportH / max(0.35, -vp.z);
+        gl_PointSize = clamp(px, 2.0, uMaxPt);
+      }`;
+    progPart = linkProgram(partVSPts, makeWebGL1ParticleFS(true));
+  }
+
+  // ---- Create Buffers ----
+  const bufBoxEdges = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufBoxEdges);
+  gl.bufferData(gl.ARRAY_BUFFER, BOX_DATA.edges, gl.STATIC_DRAW);
+
+  const bufBoxFaces = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufBoxFaces);
+  gl.bufferData(gl.ARRAY_BUFFER, BOX_DATA.faces, gl.STATIC_DRAW);
+
+  const bufQuad = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufQuad);
+  gl.bufferData(gl.ARRAY_BUFFER, QUAD_VERTS, gl.STATIC_DRAW);
+
+  const bufPos = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufPos);
+  gl.bufferData(gl.ARRAY_BUFFER, MAX_N * 3 * 4, gl.DYNAMIC_DRAW);
+
+  const bufCol = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufCol);
+  gl.bufferData(gl.ARRAY_BUFFER, MAX_N * 3 * 4, gl.STATIC_DRAW);
+
+  const bufEnergy = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufEnergy);
+  gl.bufferData(gl.ARRAY_BUFFER, MAX_N * 4, gl.DYNAMIC_DRAW);
+
+  const bufTrail = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufTrail);
+  gl.bufferData(gl.ARRAY_BUFFER, trailVerts.byteLength, gl.DYNAMIC_DRAW);
+
+  // ---- 3B. Boundary Membrane Program (Deforms on Soft / Ripples on Wrap) ----
+  const memVS = `
+    precision highp float;
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    attribute vec2 aUv;
+    attribute float aField;
+    uniform mat4 uView;
+    uniform mat4 uProj;
+    uniform float uIsWrap;
+    uniform float uTime;
+    varying vec3 vNormView;
+    varying vec3 vViewPos;
+    varying vec2 vUv;
+    varying float vField;
+    void main() {
+      float val = clamp(aField, 0.0, 1.2);
+      float edgePin = smoothstep(0.0, 0.08, aUv.x) * smoothstep(1.0, 0.92, aUv.x)
+                    * smoothstep(0.0, 0.08, aUv.y) * smoothstep(1.0, 0.92, aUv.y);
+      float disp = (uIsWrap > 0.5)
+        ? (sin(val * 26.0 - uTime * 14.0) * min(val, 1.0) * 0.008 * edgePin)
+        : (val * 0.055 * edgePin);
+      vec3 p = aPos + aNorm * disp;
+      vec4 vp = uView * vec4(p, 1.0);
+      vNormView = mat3(uView) * aNorm;
+      vViewPos = vp.xyz;
+      vUv = aUv;
+      vField = val;
+      gl_Position = uProj * vp;
+    }`;
+  const memFS = `
+    precision mediump float;
+    uniform float uIsWrap;
+    uniform float uTime;
+    varying vec3 vNormView;
+    varying vec3 vViewPos;
+    varying vec2 vUv;
+    varying float vField;
+    void main() {
+      vec3 N = normalize(vNormView);
+      vec3 V = normalize(-vViewPos);
+      float fresnel = pow(1.0 - abs(dot(N, V)), 2.4);
+      float grid = max(
+        smoothstep(0.94, 0.995, abs(sin(vUv.x * 25.1327))),
+        smoothstep(0.94, 0.995, abs(sin(vUv.y * 25.1327)))
+      ) * 0.14;
+      float val = vField;
+      if (uIsWrap < 0.5) {
+        vec3 baseCol = vec3(0.18, 0.56, 0.96);
+        vec3 stressCol = vec3(0.45, 0.94, 1.0);
+        vec3 rgb = mix(baseCol, stressCol, clamp(val * 0.85, 0.0, 1.0));
+        float a = clamp(0.01 + fresnel * 0.075 + grid * (0.14 + val * 0.55) + val * 0.22, 0.0, 0.34);
+        gl_FragColor = vec4(rgb, a);
+      } else {
+        float ripple = 0.5 + 0.5 * sin(val * 44.0 - uTime * 16.0);
+        float fineMask = smoothstep(0.03, 0.28, val) * exp(-val * 1.1);
+        float glow = fineMask * (0.35 + 0.65 * ripple);
+        vec3 baseCol = vec3(0.32, 0.26, 0.88);
+        vec3 portalCol = mix(vec3(0.75, 0.36, 1.0), vec3(0.24, 0.96, 1.0), ripple);
+        vec3 rgb = mix(baseCol, portalCol, clamp(glow * 1.5, 0.0, 1.0));
+        float a = clamp(0.008 + fresnel * 0.06 + grid * 0.12 + glow * 0.36, 0.0, 0.42);
+        gl_FragColor = vec4(rgb, a);
+      }
+    }`;
+  const progMem = linkProgram(memVS, memFS);
+
+  const bufMemVerts = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufMemVerts);
+  gl.bufferData(gl.ARRAY_BUFFER, MEM_MESH.verts, gl.STATIC_DRAW);
+
+  const bufMemField = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, bufMemField);
+  gl.bufferData(gl.ARRAY_BUFFER, memField.byteLength, gl.DYNAMIC_DRAW);
+
+  const bufMemIdx = gl.createBuffer();
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, bufMemIdx);
+  gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, MEM_MESH.indices, gl.STATIC_DRAW);
+
+  // ---- 4. HDR Post-Process Program (WebGL2 ACES Filmic Tone Mapping + Deep-Space Vignette) ----
+  let post = null;
+  if (isWebGL2 && hasHDR) {
+    const postVS = `#version 300 es
+      precision highp float;
+      const vec2 POS[3] = vec2[3](vec2(-1.0,-1.0), vec2(3.0,-1.0), vec2(-1.0,3.0));
+      out vec2 vUv;
+      void main() {
+        vec2 p = POS[gl_VertexID];
+        vUv = p * 0.5 + 0.5;
+        gl_Position = vec4(p, 0.0, 1.0);
+      }`;
+    const postFS = `#version 300 es
+      precision highp float;
+      in vec2 vUv;
+      uniform sampler2D uTex;
+      uniform int uStyle;
+      out vec4 outColor;
+      vec3 aces(vec3 x) {
+        return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), 0.0, 1.0);
+      }
+      void main() {
+        vec3 hdr = texture(uTex, vUv).rgb;
+        // Subtle radial deep-space ambiance + vignette
+        vec2 d = vUv - 0.5;
+        float dist2 = dot(d, d);
+        vec3 bgGlow = vec3(0.012, 0.022, 0.048) * exp(-dist2 * 3.8);
+        vec3 col = hdr + bgGlow;
+        if (uStyle == 0) {
+          // ACES Filmic compresses dense additive clusters into luminous gems without chalky white blowout
+          col = aces(col * 1.15);
+        } else {
+          // Gentle highlight rolloff preserving crisp 3D sphere shading
+          col = col / (1.0 + max(vec3(0.0), col - 0.92) * 0.65);
+        }
+        float vig = 1.0 - dist2 * 0.42;
+        outColor = vec4(col * vig, 1.0);
+      }`;
+    const progPost = linkProgram(postVS, postFS);
+    post = {
+      prog: progPost,
+      uTex: gl.getUniformLocation(progPost, 'uTex'),
+      uStyle: gl.getUniformLocation(progPost, 'uStyle'),
+    };
+  }
+
+  R_RES = {
+    line: {
+      prog: progLine,
+      aPos: gl.getAttribLocation(progLine, 'aPos'),
+      uVP: gl.getUniformLocation(progLine, 'uVP'),
+      uColor: gl.getUniformLocation(progLine, 'uColor'),
+    },
+    trail: {
+      prog: progTrail,
+      aPos: gl.getAttribLocation(progTrail, 'aPos'),
+      aCol: gl.getAttribLocation(progTrail, 'aCol'),
+      uView: gl.getUniformLocation(progTrail, 'uView'),
+      uProj: gl.getUniformLocation(progTrail, 'uProj'),
+      uFogRange: gl.getUniformLocation(progTrail, 'uFogRange'),
+    },
+    part: {
+      prog: progPart,
+      aQuad: gl.getAttribLocation(progPart, 'aQuad'),
+      aPos: gl.getAttribLocation(progPart, 'aPos'),
+      aCol: gl.getAttribLocation(progPart, 'aCol'),
+      aEnergy: gl.getAttribLocation(progPart, 'aEnergy'),
+      uView: gl.getUniformLocation(progPart, 'uView'),
+      uProj: gl.getUniformLocation(progPart, 'uProj'),
+      uWorldRadius: gl.getUniformLocation(progPart, 'uWorldRadius'),
+      uStyle: gl.getUniformLocation(progPart, 'uStyle'),
+      uFogRange: gl.getUniformLocation(progPart, 'uFogRange'),
+      uViewportH: gl.getUniformLocation(progPart, 'uViewportH'),
+      uMaxPt: gl.getUniformLocation(progPart, 'uMaxPt'),
+    },
+    mem: {
+      prog: progMem,
+      aPos: gl.getAttribLocation(progMem, 'aPos'),
+      aNorm: gl.getAttribLocation(progMem, 'aNorm'),
+      aUv: gl.getAttribLocation(progMem, 'aUv'),
+      aField: gl.getAttribLocation(progMem, 'aField'),
+      uView: gl.getUniformLocation(progMem, 'uView'),
+      uProj: gl.getUniformLocation(progMem, 'uProj'),
+      uIsWrap: gl.getUniformLocation(progMem, 'uIsWrap'),
+      uTime: gl.getUniformLocation(progMem, 'uTime'),
+    },
+    post,
+    bufBoxEdges, bufBoxFaces, bufQuad, bufPos, bufCol, bufEnergy, bufTrail,
+    bufMemVerts, bufMemField, bufMemIdx,
+  };
+  hdrFBO = null; hdrTex = null; hdrDepth = null; hdrW = 0; hdrH = 0;
+
+  gpuDirty.positions = true;
+  gpuDirty.colors = true;
+  gpuDirty.trails = true;
+}
+
+function makeWebGL1ParticleFS(isPoints = false) {
+  const uvExpr = isPoints
+    ? 'vec2 uv = (gl_PointCoord - 0.5) * 2.0; uv.y = -uv.y;'
+    : 'vec2 uv = vUv;';
+  return `
+    #ifdef GL_FRAGMENT_PRECISION_HIGH
+      precision highp float;
+    #else
+      precision mediump float;
+    #endif
+    ${isPoints ? '' : 'varying vec2 vUv;'}
+    varying vec3 vCol;
+    varying float vEnergy;
+    varying float vViewZ;
+    uniform int uStyle;
+    uniform vec2 uFogRange;
+    void main() {
+      ${uvExpr}
+      float r2 = dot(uv, uv);
+      if (r2 > 1.0) discard;
+      float depth = -vViewZ;
+      float fog = mix(1.0, 0.26, smoothstep(uFogRange.x, uFogRange.y, depth));
+      if (uStyle == 0) {
+        float core = exp(-r2 * 16.5);
+        float halo = exp(-r2 * 3.6) * 0.30;
+        vec3 rgb = mix(vCol * 1.18, vec3(1.0, 0.99, 0.96), core * 0.30) * (0.85 + vEnergy * 0.55);
+        float a = clamp((core * 0.72 + halo) * fog, 0.0, 1.0);
+        gl_FragColor = vec4(rgb, a * 0.50);
+      } else if (uStyle == 1) {
+        float nz = sqrt(max(0.0, 1.0 - r2));
+        vec3 N = vec3(uv.x, uv.y, nz);
+        vec3 L1 = normalize(vec3(0.45, 0.72, 0.85));
+        vec3 L2 = normalize(vec3(-0.65, -0.35, 0.45));
+        vec3 H  = normalize(L1 + vec3(0.0, 0.0, 1.0));
+        float diff1 = max(dot(N, L1), 0.0);
+        float diff2 = max(dot(N, L2), 0.0) * 0.28;
+        float spec  = pow(max(dot(N, H), 0.0), 42.0) * 0.85;
+        float rim   = pow(1.0 - nz, 2.6) * (0.45 + vEnergy * 0.4);
+        vec3 rgb = vCol * (0.20 + diff1 * 0.82 + diff2) + vec3(0.95, 0.98, 1.0) * spec + vCol * rim;
+        rgb = mix(vec3(0.025, 0.038, 0.072), rgb, fog);
+        gl_FragColor = vec4(rgb, smoothstep(1.0, 0.85, r2));
+      } else {
+        float r = sqrt(r2);
+        float wall = exp(-pow((r - 0.78) * 6.5, 2.0)) * 0.82;
+        float nucleus = exp(-r2 * 14.0) * (0.85 + vEnergy * 0.4);
+        float body = smoothstep(1.0, 0.65, r) * 0.24;
+        vec3 rgb = vCol * (body + wall * 1.15) + mix(vCol, vec3(1.0), 0.55) * nucleus;
+        rgb = mix(vec3(0.02, 0.035, 0.068), rgb, fog);
+        float a = clamp((body + wall + nucleus) * smoothstep(1.0, 0.9, r), 0.0, 0.95);
+        gl_FragColor = vec4(rgb, a);
+      }
+    }`;
+}
+
+function setDivisor(loc, div) {
+  if (loc < 0) return;
+  if (isWebGL2) gl.vertexAttribDivisor(loc, div);
+  else if (instExt) instExt.vertexAttribDivisorANGLE(loc, div);
+}
+
+function resize() {
+  DPR = Math.min(window.devicePixelRatio || 1, 2);
+  W = Math.max(1, Math.floor(window.innerWidth * DPR));
+  H = Math.max(1, Math.floor(window.innerHeight * DPR));
+  if (cv.width !== W || cv.height !== H) {
+    cv.width = W;
+    cv.height = H;
+    if (gl && !contextLost) gl.viewport(0, 0, W, H);
+    markDirty();
+  }
+  updateCameraFraming();
+}
+
+function updateCameraFraming() {
+  const panel = document.getElementById('panel');
+  if (!panel) return;
+  const isOpen = panel.classList.contains('open') && !state.zen;
+  if (!isOpen) {
+    cam.tShiftX = 0;
+    cam.tShiftY = 0;
+  } else if (window.innerWidth >= 960) {
+    // Wide desktop: panel docks on the right -> center 3D scene smoothly in the left open viewport
+    const pw = panel.offsetWidth + 14;
+    cam.tShiftX = Math.min(0.46, pw / Math.max(1, window.innerWidth));
+    cam.tShiftY = 0;
+  } else {
+    // Narrow/mobile: panel docks at bottom -> lift 3D scene smoothly above the drawer
+    const ph = panel.offsetHeight;
+    cam.tShiftX = 0;
+    cam.tShiftY = Math.min(0.44, ph / Math.max(1, window.innerHeight));
+  }
+  markDirty();
+}
+
+function computeCameraMatrices() {
+  const cy = Math.cos(cam.yaw), sy = Math.sin(cam.yaw);
+  const cp = Math.cos(cam.pitch), sp = Math.sin(cam.pitch);
+  const asp = W / Math.max(1, H);
+  const fov = 0.92; // ~52.7 deg vertical FOV
+  const f = 1.0 / Math.tan(fov * 0.5);
+  const near = 0.1, far = 26.0;
+  const A = (far + near) / (near - far);
+  const B = (2.0 * far * near) / (near - far);
+
+  // Column-major View Matrix: Rx(pitch) * Ry(yaw) + translate(0, 0, -dist)
+  mView[0] = cy;      mView[1] = sp * sy;   mView[2] = -cp * sy;  mView[3] = 0;
+  mView[4] = 0;       mView[5] = cp;        mView[6] = sp;        mView[7] = 0;
+  mView[8] = sy;      mView[9] = -sp * cy;  mView[10] = cp * cy;  mView[11] = 0;
+  mView[12] = 0;      mView[13] = 0;        mView[14] = -cam.dist; mView[15] = 1;
+
+  // Column-major Off-Axis Projection Matrix (smoothly reframes scene around open panel)
+  mProj.fill(0);
+  mProj[0] = f / asp;
+  mProj[5] = f;
+  mProj[8] = cam.shiftX;
+  mProj[9] = -cam.shiftY;
+  mProj[10] = A;
+  mProj[11] = -1;
+  mProj[14] = B;
+
+  // mVP = mProj * mView
+  for (let c = 0; c < 4; c++) {
+    const c4 = c * 4;
+    const v0 = mView[c4], v1 = mView[c4 + 1], v2 = mView[c4 + 2], v3 = mView[c4 + 3];
+    mVP[c4]     = mProj[0] * v0 + mProj[8] * v2;
+    mVP[c4 + 1] = mProj[5] * v1 + mProj[9] * v2;
+    mVP[c4 + 2] = mProj[10] * v2 + mProj[14] * v3;
+    mVP[c4 + 3] = -v2;
+  }
+
+  // Camera world-space direction (inverse rotation of (0,0,1))
+  return {
+    cx: -cp * sy,
+    cy: sp,
+    cz: cp * cy,
+    f,
+  };
+}
+
+function ensureHDRTarget() {
+  if (!isWebGL2 || !hasHDR || !R_RES || !R_RES.post) return false;
+  if (hdrFBO && hdrW === W && hdrH === H) return true;
+  if (hdrFBO) { gl.deleteFramebuffer(hdrFBO); hdrFBO = null; }
+  if (hdrTex) { gl.deleteTexture(hdrTex); hdrTex = null; }
+  if (hdrDepth) { gl.deleteRenderbuffer(hdrDepth); hdrDepth = null; }
+
+  hdrTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, hdrTex);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, W, H, 0, gl.RGBA, gl.HALF_FLOAT, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+
+  hdrDepth = gl.createRenderbuffer();
+  gl.bindRenderbuffer(gl.RENDERBUFFER, hdrDepth);
+  gl.renderbufferStorage(gl.RENDERBUFFER, gl.DEPTH_COMPONENT24, W, H);
+
+  hdrFBO = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, hdrFBO);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, hdrTex, 0);
+  gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.DEPTH_ATTACHMENT, gl.RENDERBUFFER, hdrDepth);
+
+  const ok = gl.checkFramebufferStatus(gl.FRAMEBUFFER) === gl.FRAMEBUFFER_COMPLETE;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (!ok) {
+    hasHDR = false;
+    gl.deleteFramebuffer(hdrFBO); hdrFBO = null;
+    gl.deleteTexture(hdrTex); hdrTex = null;
+    gl.deleteRenderbuffer(hdrDepth); hdrDepth = null;
+    return false;
+  }
+  hdrW = W; hdrH = H;
+  return true;
+}
+
+function drawFrame() {
+  if (!gl || !R_RES || contextLost) return;
+
+  const useHDR = ensureHDRTarget();
+  const { cx, cy, cz, f } = computeCameraMatrices();
+  const fogNear = Math.max(0.5, cam.dist - 1.55);
+  const fogFar = cam.dist + 2.25;
+
+  // Upload dirty particle buffers (zero allocation via bufferSubData)
+  if (gpuDirty.positions) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, R_RES.bufPos);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, pos.subarray(0, state.N * 3));
+    gl.bindBuffer(gl.ARRAY_BUFFER, R_RES.bufEnergy);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, energy.subarray(0, state.N));
+    gpuDirty.positions = false;
+  }
+  if (gpuDirty.colors) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, R_RES.bufCol);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, col.subarray(0, state.N * 3));
+    gpuDirty.colors = false;
+  }
+  if (state.showTrails && gpuDirty.trails) {
+    buildTrailBuffer();
+    if (trailVertexCount > 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, R_RES.bufTrail);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, trailVerts.subarray(0, trailVertexCount * 7));
+    }
+    gpuDirty.trails = false;
+  }
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, useHDR ? hdrFBO : null);
+  gl.viewport(0, 0, W, H);
+  gl.enable(gl.DEPTH_TEST);
+  gl.depthMask(true);
+  gl.enable(gl.BLEND);
+  gl.clearColor(0.014, 0.022, 0.044, 1.0);
+  gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+  // ---- Pass 1: Smart Back-Face Cube Grid & Wireframe ----
+  if (state.showBox) {
+    const L = R_RES.line;
+    gl.useProgram(L.prog);
+    gl.uniformMatrix4fv(L.uVP, false, mVP);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+
+    // Draw only the 3 back-facing walls with smooth fade based on view angle
+    gl.bindBuffer(gl.ARRAY_BUFFER, R_RES.bufBoxFaces);
+    gl.enableVertexAttribArray(L.aPos);
+    gl.vertexAttribPointer(L.aPos, 3, gl.FLOAT, false, 0, 0);
+    setDivisor(L.aPos, 0);
+
+    for (let fi = 0; fi < 6; fi++) {
+      const n = FACE_NORMALS[fi];
+      const dot = cx * n[0] + cy * n[1] + cz * n[2];
+      if (dot < -0.02) {
+        const alpha = Math.min(1.0, (-dot - 0.02) / 0.38) * 0.15;
+        gl.uniform4f(L.uColor, 0.34, 0.56, 0.92, alpha);
+        gl.drawArrays(gl.LINES, fi * BOX_DATA.vertsPerFace, BOX_DATA.vertsPerFace);
+      }
+    }
+
+    // Draw 12 outer cube edges
+    gl.bindBuffer(gl.ARRAY_BUFFER, R_RES.bufBoxEdges);
+    gl.vertexAttribPointer(L.aPos, 3, gl.FLOAT, false, 0, 0);
+    const edgeAlpha = state.boundary === 'wrap' ? 0.26 : 0.48;
+    gl.uniform4f(L.uColor, 0.62, 0.80, 1.0, edgeAlpha);
+    gl.drawArrays(gl.LINES, 0, 24);
+    gl.disableVertexAttribArray(L.aPos);
+  }
+
+  // ---- Pass 2: 3D Motion Trails ----
+  if (state.showTrails && trailVertexCount > 0) {
+    const T = R_RES.trail;
+    gl.useProgram(T.prog);
+    gl.uniformMatrix4fv(T.uView, false, mView);
+    gl.uniformMatrix4fv(T.uProj, false, mProj);
+    gl.uniform2f(T.uFogRange, fogNear, fogFar);
+    gl.blendFunc(gl.SRC_ALPHA, state.style === 1 ? gl.ONE_MINUS_SRC_ALPHA : gl.ONE);
+    gl.depthMask(false);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, R_RES.bufTrail);
+    gl.enableVertexAttribArray(T.aPos);
+    gl.enableVertexAttribArray(T.aCol);
+    gl.vertexAttribPointer(T.aPos, 3, gl.FLOAT, false, 28, 0);
+    gl.vertexAttribPointer(T.aCol, 4, gl.FLOAT, false, 28, 12);
+    setDivisor(T.aPos, 0);
+    setDivisor(T.aCol, 0);
+
+    gl.drawArrays(gl.LINES, 0, trailVertexCount);
+    gl.disableVertexAttribArray(T.aPos);
+    gl.disableVertexAttribArray(T.aCol);
+  }
+
+  // ---- Pass 3: Particles ----
+  const P = R_RES.part;
+  gl.useProgram(P.prog);
+  gl.uniformMatrix4fv(P.uView, false, mView);
+  gl.uniformMatrix4fv(P.uProj, false, mProj);
+  gl.uniform1i(P.uStyle, state.style);
+  gl.uniform2f(P.uFogRange, fogNear, fogFar);
+
+  // Convert desired CSS pixel diameter at default distance to true world-space radius
+  const styleScale = state.style === 0 ? 1.24 : (state.style === 2 ? 1.12 : 0.78);
+  const worldRadius = (state.radiusPx * styleScale * 0.0046) * (1.8 / f);
+  gl.uniform1f(P.uWorldRadius, worldRadius);
+
+  if (state.style === 0) {
+    // Bio-Glow: true additive blending with depth write OFF (fixes hard cutout artifact!)
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE);
+    gl.depthMask(false);
+  } else if (state.style === 1) {
+    // 3D Crystal Spheres: alpha-blended antialiased rim + depth write ON for solid occlusion
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(true);
+  } else {
+    // Organic Membrane: soft translucent layering
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+  }
+
+  if (renderPath === 'webgl2' || renderPath === 'instanced') {
+    gl.bindBuffer(gl.ARRAY_BUFFER, R_RES.bufQuad);
+    gl.enableVertexAttribArray(P.aQuad);
+    gl.vertexAttribPointer(P.aQuad, 2, gl.FLOAT, false, 0, 0);
+    setDivisor(P.aQuad, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, R_RES.bufPos);
+    gl.enableVertexAttribArray(P.aPos);
+    gl.vertexAttribPointer(P.aPos, 3, gl.FLOAT, false, 0, 0);
+    setDivisor(P.aPos, 1);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, R_RES.bufCol);
+    gl.enableVertexAttribArray(P.aCol);
+    gl.vertexAttribPointer(P.aCol, 3, gl.FLOAT, false, 0, 0);
+    setDivisor(P.aCol, 1);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, R_RES.bufEnergy);
+    gl.enableVertexAttribArray(P.aEnergy);
+    gl.vertexAttribPointer(P.aEnergy, 1, gl.FLOAT, false, 0, 0);
+    setDivisor(P.aEnergy, 1);
+
+    if (isWebGL2) {
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 6, state.N);
+    } else {
+      instExt.drawArraysInstancedANGLE(gl.TRIANGLES, 0, 6, state.N);
+    }
+
+    setDivisor(P.aPos, 0);
+    setDivisor(P.aCol, 0);
+    setDivisor(P.aEnergy, 0);
+    gl.disableVertexAttribArray(P.aQuad);
+    gl.disableVertexAttribArray(P.aPos);
+    gl.disableVertexAttribArray(P.aCol);
+    gl.disableVertexAttribArray(P.aEnergy);
+  } else {
+    // Pure WebGL1 gl.POINTS fallback
+    gl.uniform1f(P.uViewportH, H);
+    gl.uniform1f(P.uMaxPt, maxPointSize);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, R_RES.bufPos);
+    gl.enableVertexAttribArray(P.aPos);
+    gl.vertexAttribPointer(P.aPos, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, R_RES.bufCol);
+    gl.enableVertexAttribArray(P.aCol);
+    gl.vertexAttribPointer(P.aCol, 3, gl.FLOAT, false, 0, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, R_RES.bufEnergy);
+    gl.enableVertexAttribArray(P.aEnergy);
+    gl.vertexAttribPointer(P.aEnergy, 1, gl.FLOAT, false, 0, 0);
+
+    gl.drawArrays(gl.POINTS, 0, state.N);
+    gl.disableVertexAttribArray(P.aPos);
+    gl.disableVertexAttribArray(P.aCol);
+    gl.disableVertexAttribArray(P.aEnergy);
+  }
+
+  // ---- Pass 3B: Interactive 3D Boundary Membrane ----
+  if (state.showMembrane) {
+    const M = R_RES.mem;
+    gl.useProgram(M.prog);
+    gl.uniformMatrix4fv(M.uView, false, mView);
+    gl.uniformMatrix4fv(M.uProj, false, mProj);
+    gl.uniform1f(M.uIsWrap, state.boundary === 'wrap' ? 1.0 : 0.0);
+    gl.uniform1f(M.uTime, simTime);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    gl.depthMask(false);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, R_RES.bufMemVerts);
+    gl.enableVertexAttribArray(M.aPos);
+    gl.enableVertexAttribArray(M.aNorm);
+    gl.enableVertexAttribArray(M.aUv);
+    gl.vertexAttribPointer(M.aPos, 3, gl.FLOAT, false, 32, 0);
+    gl.vertexAttribPointer(M.aNorm, 3, gl.FLOAT, false, 32, 12);
+    gl.vertexAttribPointer(M.aUv, 2, gl.FLOAT, false, 32, 24);
+    setDivisor(M.aPos, 0);
+    setDivisor(M.aNorm, 0);
+    setDivisor(M.aUv, 0);
+
+    gl.bindBuffer(gl.ARRAY_BUFFER, R_RES.bufMemField);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, memField);
+    gl.enableVertexAttribArray(M.aField);
+    gl.vertexAttribPointer(M.aField, 1, gl.FLOAT, false, 0, 0);
+    setDivisor(M.aField, 0);
+
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, R_RES.bufMemIdx);
+    gl.drawElements(gl.TRIANGLES, MEM_MESH.indexCount, gl.UNSIGNED_SHORT, 0);
+
+    gl.disableVertexAttribArray(M.aPos);
+    gl.disableVertexAttribArray(M.aNorm);
+    gl.disableVertexAttribArray(M.aUv);
+    gl.disableVertexAttribArray(M.aField);
+  }
+
+  gl.depthMask(true);
+
+  // ---- Pass 4: HDR ACES Filmic Tone Mapping & Deep-Space Vignette ----
+  if (useHDR) {
+    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+    gl.viewport(0, 0, W, H);
+    gl.disable(gl.DEPTH_TEST);
+    gl.disable(gl.BLEND);
+    const Post = R_RES.post;
+    gl.useProgram(Post.prog);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, hdrTex);
+    gl.uniform1i(Post.uTex, 0);
+    gl.uniform1i(Post.uStyle, state.style);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
+}
+
+// ============================================================
+// 4B. WebGPU Compute + Render Engine (Adaptive GPU Acceleration)
+// ============================================================
+let wgpu = null;
+const wgpuStagingPos = new Float32Array(MAX_N * 4);
+const wgpuStagingVel = new Float32Array(MAX_N * 4);
+const wgpuStagingCol = new Float32Array(MAX_N * 4);
+const wgpuStagingTyp = new Uint32Array(MAX_N);
+const wgpuStagingTrail = new Float32Array(MAX_N * TRAIL_LEN * 4);
+const wgpuSimUniData = new ArrayBuffer(96);
+const wgpuSimUniU32 = new Uint32Array(wgpuSimUniData);
+const wgpuSimUniF32 = new Float32Array(wgpuSimUniData);
+const wgpuRenderUniData = new ArrayBuffer(240);
+const wgpuRenderUniF32 = new Float32Array(wgpuRenderUniData);
+const wgpuRenderUniU32 = new Uint32Array(wgpuRenderUniData);
+const wgpuLineUniData = new Float32Array(20); // mat4 (16) + vec4 color (4)
+
+async function initWebGPU() {
+  if (!navigator.gpu) return false;
+  try {
+    const adapter = await navigator.gpu.requestAdapter({ powerPreference: 'high-performance' });
+    if (!adapter || adapter.isFallbackAdapter) return false;
+
+    const info = adapter.info || {};
+    const desc = ((info.description || '') + ' ' + (info.architecture || '') + ' ' + (info.vendor || '')).toLowerCase();
+    if (desc.includes('swiftshader') || desc.includes('llvmpipe') || desc.includes('microsoft basic')) {
+      return false;
+    }
+
+    const device = await adapter.requestDevice();
+    const presentationFormat = navigator.gpu.getPreferredCanvasFormat();
+
+    const computeWGSL = /* wgsl */`
+      struct SimUniforms {
+        N: u32,
+        K: u32,
+        isWrap: u32,
+        recordTrail: u32,
+        interactR: f32,
+        rMin: f32,
+        forceMul: f32,
+        damp: f32,
+        maxVel: f32,
+        dtStep: f32,
+        fSat: f32,
+        repulseStrength: f32,
+        attractorPos: vec4<f32>,
+        trailHead: u32,
+        trailLen: u32,
+        pulseFlag: u32,
+        pad0: u32,
+        showMembrane: u32,
+        memDecay: f32,
+        wallClamp: u32,
+        pad2: u32,
+      };
+
+      @group(0) @binding(0) var<uniform> u: SimUniforms;
+      @group(0) @binding(1) var<storage, read_write> posBuf: array<vec4<f32>>;
+      @group(0) @binding(2) var<storage, read_write> velBuf: array<vec4<f32>>;
+      @group(0) @binding(3) var<storage, read> typBuf: array<u32>;
+      @group(0) @binding(4) var<storage, read> ruleBuf: array<f32>;
+      @group(0) @binding(5) var<storage, read_write> forceBuf: array<vec4<f32>>;
+      @group(0) @binding(6) var<storage, read_write> trailRingBuf: array<vec4<f32>>;
+      @group(0) @binding(7) var<storage, read_write> memAccumBuf: array<atomic<u32>>;
+      @group(1) @binding(0) var<storage, read_write> memFieldBuf: array<f32>;
+      @group(1) @binding(1) var<storage, read_write> memScratchBuf: array<f32>;
+
+      fn splatMem(face: u32, uCoord: f32, vCoord: f32, amt: f32) {
+        let gx = clamp(uCoord * 47.0, 0.0, 46.999);
+        let gy = clamp(vCoord * 47.0, 0.0, 46.999);
+        let ix = u32(gx);
+        let iy = u32(gy);
+        let fx = gx - f32(ix);
+        let fy = gy - f32(iy);
+        let base = face * 2304u + iy * 48u + ix;
+        let s = amt * 1000.0;
+        atomicAdd(&memAccumBuf[base], u32(s * (1.0 - fx) * (1.0 - fy)));
+        atomicAdd(&memAccumBuf[base + 1u], u32(s * fx * (1.0 - fy)));
+        atomicAdd(&memAccumBuf[base + 48u], u32(s * (1.0 - fx) * fy));
+        atomicAdd(&memAccumBuf[base + 49u], u32(s * fx * fy));
+      }
+
+      var<workgroup> tilePos: array<vec3<f32>, 64>;
+      var<workgroup> tileTyp: array<u32, 64>;
+
+      @compute @workgroup_size(64)
+      fn csForce(@builtin(global_invocation_id) gid: vec3<u32>, @builtin(local_invocation_id) lid: vec3<u32>) {
+        let i = gid.x;
+        let valid = i < u.N;
+        var pi = vec3<f32>(0.0);
+        var ti = 0u;
+        if (valid) {
+          pi = posBuf[i].xyz;
+          ti = typBuf[i];
+        }
+
+        let R = u.interactR;
+        let R2 = R * R;
+        let rMin = u.rMin;
+        let invRMin = 1.0 / rMin;
+        let sumR = R + rMin;
+        let invSpanR = 1.0 / max(1e-5, R - rMin);
+        let tiK = ti * u.K;
+
+        var f = vec3<f32>(0.0);
+        let numTiles = (u.N + 63u) / 64u;
+        for (var t = 0u; t < numTiles; t = t + 1u) {
+          let j = t * 64u + lid.x;
+          if (j < u.N) {
+            tilePos[lid.x] = posBuf[j].xyz;
+            tileTyp[lid.x] = typBuf[j];
+          } else {
+            tilePos[lid.x] = vec3<f32>(1e6);
+            tileTyp[lid.x] = 0u;
+          }
+          workgroupBarrier();
+
+          if (valid) {
+            let tileEnd = min(64u, u.N - t * 64u);
+            for (var k = 0u; k < tileEnd; k = k + 1u) {
+              var d = tilePos[k] - pi;
+              if (u.isWrap == 1u) {
+                d = d - round(d * 0.5) * 2.0;
+              }
+              let d2 = dot(d, d);
+              if (d2 >= R2 || d2 < 1e-8) { continue; }
+              let dist = sqrt(d2);
+              let invD = 1.0 / dist;
+              let dir = d * invD;
+              var mag = 0.0;
+              if (dist < rMin) {
+                mag = (dist * invRMin - 1.0) * u.repulseStrength;
+              } else {
+                let tri = 1.0 - abs(2.0 * dist - sumR) * invSpanR;
+                mag = ruleBuf[tiK + tileTyp[k]] * tri;
+              }
+              f = f + dir * mag;
+            }
+          }
+          workgroupBarrier();
+        }
+
+        if (valid) {
+          forceBuf[i] = vec4<f32>(f, 0.0);
+        }
+      }
+
+      @compute @workgroup_size(64)
+      fn csIntegrate(@builtin(global_invocation_id) gid: vec3<u32>) {
+        let i = gid.x;
+        if (i >= u.N) { return; }
+
+        var p = posBuf[i].xyz;
+        var v = velBuf[i].xyz;
+        var f = forceBuf[i].xyz;
+
+        if (u.isWrap == 0u) {
+          let B = 0.84;
+          let wallStiff = 7.5;
+          if (p.x > B) { let e = p.x - B; f.x -= (e + 4.0 * e * e) * wallStiff; }
+          else if (p.x < -B) { let e = -B - p.x; f.x += (e + 4.0 * e * e) * wallStiff; }
+          if (p.y > B) { let e = p.y - B; f.y -= (e + 4.0 * e * e) * wallStiff; }
+          else if (p.y < -B) { let e = -B - p.y; f.y += (e + 4.0 * e * e) * wallStiff; }
+          if (p.z > B) { let e = p.z - B; f.z -= (e + 4.0 * e * e) * wallStiff; }
+          else if (p.z < -B) { let e = -B - p.z; f.z += (e + 4.0 * e * e) * wallStiff; }
+        }
+
+        if (u.attractorPos.w != 0.0) {
+          let ad = u.attractorPos.xyz - p;
+          let ad2 = dot(ad, ad) + 0.04;
+          let adLen = sqrt(ad2);
+          let pull = u.attractorPos.w / (ad2 + 0.08);
+          f = f + (ad / adLen) * pull;
+        }
+
+        let fMag2 = dot(f, f);
+        if (fMag2 > 1e-10) {
+          let fMag = sqrt(fMag2);
+          f = f * (1.0 / (1.0 + fMag / u.fSat));
+        }
+
+        if (u.pulseFlag == 1u) {
+          let r = length(p) + 0.08;
+          let radial = 0.022 / (r + 0.35);
+          v = v + (p / r) * radial + vec3<f32>(-p.z * 0.012, 0.0, p.x * 0.012);
+        }
+
+        v = (v + f * u.forceMul) * u.damp;
+        let v2 = dot(v, v);
+        let maxVel2 = u.maxVel * u.maxVel;
+        var energyVal = 1.0;
+        if (v2 > maxVel2) {
+          v = v * (u.maxVel / sqrt(v2));
+        } else {
+          energyVal = min(1.0, sqrt(v2) / u.maxVel);
+        }
+
+        p = p + v * u.dtStep;
+        if (u.isWrap == 1u) {
+          if (p.x > 1.0) {
+            if (u.showMembrane == 1u) { let uu = (p.z + 1.0) * 0.5; let vv = (p.y + 1.0) * 0.5; splatMem(3u, uu, vv, 0.30); splatMem(2u, uu, vv, 0.30); }
+            p.x -= 2.0;
+          } else if (p.x < -1.0) {
+            if (u.showMembrane == 1u) { let uu = (p.z + 1.0) * 0.5; let vv = (p.y + 1.0) * 0.5; splatMem(2u, uu, vv, 0.30); splatMem(3u, uu, vv, 0.30); }
+            p.x += 2.0;
+          }
+          if (p.y > 1.0) {
+            if (u.showMembrane == 1u) { let uu = (p.x + 1.0) * 0.5; let vv = (p.z + 1.0) * 0.5; splatMem(5u, uu, vv, 0.30); splatMem(4u, uu, vv, 0.30); }
+            p.y -= 2.0;
+          } else if (p.y < -1.0) {
+            if (u.showMembrane == 1u) { let uu = (p.x + 1.0) * 0.5; let vv = (p.z + 1.0) * 0.5; splatMem(4u, uu, vv, 0.30); splatMem(5u, uu, vv, 0.30); }
+            p.y += 2.0;
+          }
+          if (p.z > 1.0) {
+            if (u.showMembrane == 1u) { let uu = (p.x + 1.0) * 0.5; let vv = (p.y + 1.0) * 0.5; splatMem(1u, uu, vv, 0.30); splatMem(0u, uu, vv, 0.30); }
+            p.z -= 2.0;
+          } else if (p.z < -1.0) {
+            if (u.showMembrane == 1u) { let uu = (p.x + 1.0) * 0.5; let vv = (p.y + 1.0) * 0.5; splatMem(0u, uu, vv, 0.30); splatMem(1u, uu, vv, 0.30); }
+            p.z += 2.0;
+          }
+        } else {
+          if (u.showMembrane == 1u) {
+            let sAmp = 0.11 * u.dtStep;
+            if (p.x > 0.80) { splatMem(3u, (p.z + 1.0) * 0.5, (p.y + 1.0) * 0.5, min(1.0, (p.x - 0.80) / 0.19) * sAmp); }
+            else if (p.x < -0.80) { splatMem(2u, (p.z + 1.0) * 0.5, (p.y + 1.0) * 0.5, min(1.0, (-0.80 - p.x) / 0.19) * sAmp); }
+            if (p.y > 0.80) { splatMem(5u, (p.x + 1.0) * 0.5, (p.z + 1.0) * 0.5, min(1.0, (p.y - 0.80) / 0.19) * sAmp); }
+            else if (p.y < -0.80) { splatMem(4u, (p.x + 1.0) * 0.5, (p.z + 1.0) * 0.5, min(1.0, (-0.80 - p.y) / 0.19) * sAmp); }
+            if (p.z > 0.80) { splatMem(1u, (p.x + 1.0) * 0.5, (p.y + 1.0) * 0.5, min(1.0, (p.z - 0.80) / 0.19) * sAmp); }
+            else if (p.z < -0.80) { splatMem(0u, (p.x + 1.0) * 0.5, (p.y + 1.0) * 0.5, min(1.0, (-0.80 - p.z) / 0.19) * sAmp); }
+          }
+          if (u.wallClamp == 1u) {
+            if (p.x > 0.99) { p.x = 0.99; v.x *= -0.4; } else if (p.x < -0.99) { p.x = -0.99; v.x *= -0.4; }
+            if (p.y > 0.99) { p.y = 0.99; v.y *= -0.4; } else if (p.y < -0.99) { p.y = -0.99; v.y *= -0.4; }
+            if (p.z > 0.99) { p.z = 0.99; v.z *= -0.4; } else if (p.z < -0.99) { p.z = -0.99; v.z *= -0.4; }
+          }
+        }
+
+        velBuf[i] = vec4<f32>(v, 0.0);
+        posBuf[i] = vec4<f32>(p, energyVal);
+
+        if (u.recordTrail == 1u) {
+          trailRingBuf[i * u.trailLen + u.trailHead] = vec4<f32>(p, 0.0);
+        }
+      }
+
+      @compute @workgroup_size(64)
+      fn csMembraneAdd(@builtin(global_invocation_id) gid: vec3<u32>) {
+        let idx = gid.x;
+        if (idx >= 13824u) { return; }
+        let raw = f32(atomicExchange(&memAccumBuf[idx], 0u)) * 0.001;
+        memScratchBuf[idx] = min(1.2, memFieldBuf[idx] + raw);
+      }
+
+      @compute @workgroup_size(64)
+      fn csMembraneDiffuse(@builtin(global_invocation_id) gid: vec3<u32>) {
+        let idx = gid.x;
+        if (idx >= 13824u) { return; }
+        let face = idx / 2304u;
+        let loc = idx % 2304u;
+        let ix = loc % 48u;
+        let iy = loc / 48u;
+        let base = face * 2304u;
+        let iL = select(ix - 1u, 0u, ix == 0u);
+        let iR = select(ix + 1u, 47u, ix == 47u);
+        let iD = select(iy - 1u, 0u, iy == 0u);
+        let iU = select(iy + 1u, 47u, iy == 47u);
+        let avg = memScratchBuf[idx] * 0.56 +
+          (memScratchBuf[base + iy * 48u + iL] + memScratchBuf[base + iy * 48u + iR] +
+           memScratchBuf[base + iD * 48u + ix] + memScratchBuf[base + iU * 48u + ix]) * 0.11;
+        memFieldBuf[idx] = avg * u.memDecay;
+      }
+    `;
+
+    const renderWGSL = /* wgsl */`
+      struct RenderUniforms {
+        view: mat4x4<f32>,
+        proj: mat4x4<f32>,
+        vp: mat4x4<f32>,
+        fogRange: vec2<f32>,
+        worldRadius: f32,
+        style: u32,
+        trailHead: u32,
+        trailLen: u32,
+        trailFilled: u32,
+        isWrap: u32,
+        time: f32,
+        pad1: u32,
+        pad2: u32,
+        pad3: u32,
+      };
+
+      struct LineUniforms {
+        vp: mat4x4<f32>,
+        color: vec4<f32>,
+      };
+
+      @group(0) @binding(0) var<uniform> ru: RenderUniforms;
+      @group(0) @binding(1) var<storage, read> posBuf: array<vec4<f32>>;
+      @group(0) @binding(2) var<storage, read> colBuf: array<vec4<f32>>;
+      @group(0) @binding(3) var<storage, read> trailRingBuf: array<vec4<f32>>;
+      @group(0) @binding(4) var<storage, read> memFieldBuf: array<f32>;
+
+      @group(1) @binding(0) var<uniform> lu: LineUniforms;
+
+      @vertex
+      fn vsLine(@location(0) aPos: vec3<f32>) -> @builtin(position) vec4<f32> {
+        var clip = lu.vp * vec4<f32>(aPos, 1.0);
+        clip.z = clip.z * 0.5 + clip.w * 0.5;
+        return clip;
+      }
+
+      @fragment
+      fn fsLine() -> @location(0) vec4<f32> {
+        return lu.color;
+      }
+
+      struct TrailOut {
+        @builtin(position) pos: vec4<f32>,
+        @location(0) col: vec4<f32>,
+        @location(1) depth: f32,
+      };
+
+      @vertex
+      fn vsTrail(@builtin(vertex_index) vid: u32, @builtin(instance_index) iid: u32) -> TrailOut {
+        var out: TrailOut;
+        let segs = i32(ru.trailFilled) - 1;
+        let s = i32(vid / 2u);
+        if (segs <= 0 || s >= segs) {
+          out.pos = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+          out.col = vec4<f32>(0.0);
+          out.depth = 0.0;
+          return out;
+        }
+        let endIdx = i32(vid & 1u);
+        let tLen = i32(ru.trailLen);
+        let head = i32(ru.trailHead);
+        let idx0 = ((head - s) % tLen + tLen) % tLen;
+        let idx1 = ((head - s - 1) % tLen + tLen) % tLen;
+        let base = iid * ru.trailLen;
+        let p0 = trailRingBuf[base + u32(idx0)].xyz;
+        let p1 = trailRingBuf[base + u32(idx1)].xyz;
+        let d = p0 - p1;
+        let d2 = dot(d, d);
+        if (d2 > 0.36 || d2 < 1e-7) {
+          out.pos = vec4<f32>(0.0, 0.0, 2.0, 1.0);
+          out.col = vec4<f32>(0.0);
+          out.depth = 0.0;
+          return out;
+        }
+        let p = select(p1, p0, endIdx == 0);
+        let alpha = (1.0 - f32(s + (1 - endIdx)) / f32(segs)) * 0.44;
+        let vp = ru.view * vec4<f32>(p, 1.0);
+        var clip = ru.proj * vp;
+        clip.z = clip.z * 0.5 + clip.w * 0.5;
+        out.pos = clip;
+        out.col = vec4<f32>(colBuf[iid].rgb, alpha);
+        out.depth = -vp.z;
+        return out;
+      }
+
+      @fragment
+      fn fsTrail(in: TrailOut) -> @location(0) vec4<f32> {
+        let fog = mix(1.0, 0.25, smoothstep(ru.fogRange.x, ru.fogRange.y, in.depth));
+        return vec4<f32>(in.col.rgb, in.col.a * fog);
+      }
+
+      struct PartOut {
+        @builtin(position) pos: vec4<f32>,
+        @location(0) uv: vec2<f32>,
+        @location(1) col: vec3<f32>,
+        @location(2) energy: f32,
+        @location(3) viewZ: f32,
+        @location(4) radius: f32,
+      };
+
+      @vertex
+      fn vsParticle(@location(0) aQuad: vec2<f32>, @builtin(instance_index) iid: u32) -> PartOut {
+        let pData = posBuf[iid];
+        var vp = ru.view * vec4<f32>(pData.xyz, 1.0);
+        let r = min(ru.worldRadius, max(0.008, (-vp.z) * 0.24));
+        var out: PartOut;
+        out.uv = aQuad;
+        out.col = colBuf[iid].rgb;
+        out.energy = pData.w;
+        out.viewZ = vp.z;
+        out.radius = r;
+        vp.x += aQuad.x * r;
+        vp.y += aQuad.y * r;
+        var clip = ru.proj * vp;
+        clip.z = clip.z * 0.5 + clip.w * 0.5;
+        out.pos = clip;
+        return out;
+      }
+
+      @fragment
+      fn fsParticleGlowOrCell(in: PartOut) -> @location(0) vec4<f32> {
+        let r2 = dot(in.uv, in.uv);
+        if (r2 > 1.0) { discard; }
+        let depth = -in.viewZ;
+        let fog = mix(1.0, 0.26, smoothstep(ru.fogRange.x, ru.fogRange.y, depth));
+        if (ru.style == 0u) {
+          let core = exp(-r2 * 16.5);
+          let halo = exp(-r2 * 3.6) * 0.30;
+          let boost = 0.85 + in.energy * 0.55;
+          let rgb = mix(in.col * 1.18, vec3<f32>(1.0, 0.99, 0.96), core * 0.30) * boost;
+          let a = clamp((core * 0.72 + halo) * fog, 0.0, 1.0);
+          return vec4<f32>(rgb, a * 0.52);
+        } else {
+          let r = sqrt(r2);
+          let wall = exp(-pow((r - 0.78) * 6.5, 2.0)) * 0.82;
+          let nucleus = exp(-r2 * 14.0) * (0.85 + in.energy * 0.4);
+          let body = smoothstep(1.0, 0.65, r) * 0.24;
+          var rgb = in.col * (body + wall * 1.15) + mix(in.col, vec3<f32>(1.0), 0.55) * nucleus;
+          rgb = mix(vec3<f32>(0.02, 0.035, 0.068), rgb, fog);
+          let a = clamp((body + wall + nucleus) * smoothstep(1.0, 0.9, r), 0.0, 0.95);
+          return vec4<f32>(rgb, a);
+        }
+      }
+
+      struct SphereOut {
+        @location(0) color: vec4<f32>,
+        @builtin(frag_depth) depth: f32,
+      };
+
+      @fragment
+      fn fsParticleSphere(in: PartOut) -> SphereOut {
+        let r2 = dot(in.uv, in.uv);
+        if (r2 > 1.0) { discard; }
+        let depth = -in.viewZ;
+        let fog = mix(1.0, 0.26, smoothstep(ru.fogRange.x, ru.fogRange.y, depth));
+        let nz = sqrt(max(0.0, 1.0 - r2));
+        let N = vec3<f32>(in.uv.x, in.uv.y, nz);
+        let L1 = normalize(vec3<f32>(0.45, 0.72, 0.85));
+        let L2 = normalize(vec3<f32>(-0.65, -0.35, 0.45));
+        let H = normalize(L1 + vec3<f32>(0.0, 0.0, 1.0));
+        let diff1 = max(dot(N, L1), 0.0);
+        let diff2 = max(dot(N, L2), 0.0) * 0.28;
+        let spec = pow(max(dot(N, H), 0.0), 42.0) * 0.85;
+        let rim = pow(1.0 - nz, 2.6) * (0.45 + in.energy * 0.4);
+        let base = in.col * (0.20 + diff1 * 0.82 + diff2);
+        var rgb = base + vec3<f32>(0.95, 0.98, 1.0) * spec + in.col * rim;
+        rgb = mix(vec3<f32>(0.025, 0.038, 0.072), rgb, fog);
+        let aa = smoothstep(1.0, 0.85, r2);
+        let zSurf = in.viewZ + nz * in.radius;
+        let clipZ = ru.proj[2][2] * zSurf + ru.proj[3][2];
+        let clipW = -zSurf;
+        var out: SphereOut;
+        out.depth = clamp((clipZ / max(0.01, clipW)) * 0.5 + 0.5, 0.0, 1.0);
+        out.color = vec4<f32>(rgb, aa);
+        return out;
+      }
+
+      struct MemOut {
+        @builtin(position) pos: vec4<f32>,
+        @location(0) normView: vec3<f32>,
+        @location(1) viewPos: vec3<f32>,
+        @location(2) uv: vec2<f32>,
+        @location(3) field: f32,
+      };
+
+      @vertex
+      fn vsMembrane(@builtin(vertex_index) vid: u32, @location(0) aPos: vec3<f32>, @location(1) aNorm: vec3<f32>, @location(2) aUv: vec2<f32>) -> MemOut {
+        let face = vid / 2304u;
+        let loc = vid % 2304u;
+        let ix = loc % 48u;
+        let iy = loc / 48u;
+        let base = face * 2304u;
+        let iL = select(ix - 1u, 0u, ix == 0u);
+        let iR = select(ix + 1u, 47u, ix == 47u);
+        let iD = select(iy - 1u, 0u, iy == 0u);
+        let iU = select(iy + 1u, 47u, iy == 47u);
+
+        let val = clamp(memFieldBuf[vid], 0.0, 1.2);
+        let hL = clamp(memFieldBuf[base + iy * 48u + iL], 0.0, 1.2);
+        let hR = clamp(memFieldBuf[base + iy * 48u + iR], 0.0, 1.2);
+        let hD = clamp(memFieldBuf[base + iD * 48u + ix], 0.0, 1.2);
+        let hU = clamp(memFieldBuf[base + iU * 48u + ix], 0.0, 1.2);
+
+        let edgePin = smoothstep(0.0, 0.08, aUv.x) * smoothstep(1.0, 0.92, aUv.x)
+                    * smoothstep(0.0, 0.08, aUv.y) * smoothstep(1.0, 0.92, aUv.y);
+        let dispScale = select(0.055, 0.008, ru.isWrap == 1u) * edgePin;
+        let disp = select(val * dispScale, sin(val * 26.0 - ru.time * 14.0) * min(val, 1.0) * dispScale, ru.isWrap == 1u);
+        let p = aPos + aNorm * disp;
+
+        var tU = vec3<f32>(1.0, 0.0, 0.0);
+        var tV = vec3<f32>(0.0, 1.0, 0.0);
+        if (face == 2u || face == 3u) {
+          tU = vec3<f32>(0.0, 0.0, 1.0);
+          tV = vec3<f32>(0.0, 1.0, 0.0);
+        } else if (face == 4u || face == 5u) {
+          tU = vec3<f32>(1.0, 0.0, 0.0);
+          tV = vec3<f32>(0.0, 0.0, 1.0);
+        }
+        let smoothNorm = normalize(aNorm - tU * ((hR - hL) * 11.75 * dispScale) - tV * ((hU - hD) * 11.75 * dispScale));
+
+        let vp = ru.view * vec4<f32>(p, 1.0);
+        var clip = ru.proj * vp;
+        clip.z = clip.z * 0.5 + clip.w * 0.5;
+        var out: MemOut;
+        out.pos = clip;
+        out.normView = (ru.view * vec4<f32>(smoothNorm, 0.0)).xyz;
+        out.viewPos = vp.xyz;
+        out.uv = aUv;
+        out.field = val;
+        return out;
+      }
+
+      @fragment
+      fn fsMembrane(in: MemOut) -> @location(0) vec4<f32> {
+        let N = normalize(in.normView);
+        let V = normalize(-in.viewPos);
+        let fresnel = pow(1.0 - abs(dot(N, V)), 2.4);
+        let grid = max(
+          smoothstep(0.94, 0.995, abs(sin(in.uv.x * 25.1327))),
+          smoothstep(0.94, 0.995, abs(sin(in.uv.y * 25.1327)))
+        ) * 0.14;
+        let val = in.field;
+        if (ru.isWrap == 0u) {
+          let baseCol = vec3<f32>(0.18, 0.56, 0.96);
+          let stressCol = vec3<f32>(0.45, 0.94, 1.0);
+          let rgb = mix(baseCol, stressCol, clamp(val * 0.85, 0.0, 1.0));
+          let a = clamp(0.01 + fresnel * 0.075 + grid * (0.14 + val * 0.55) + val * 0.22, 0.0, 0.34);
+          return vec4<f32>(rgb, a);
+        } else {
+          let ripple = 0.5 + 0.5 * sin(val * 44.0 - ru.time * 16.0);
+          let fineMask = smoothstep(0.03, 0.28, val) * exp(-val * 1.1);
+          let glow = fineMask * (0.35 + 0.65 * ripple);
+          let baseCol = vec3<f32>(0.32, 0.26, 0.88);
+          let portalCol = mix(vec3<f32>(0.75, 0.36, 1.0), vec3<f32>(0.24, 0.96, 1.0), ripple);
+          let rgb = mix(baseCol, portalCol, clamp(glow * 1.5, 0.0, 1.0));
+          let a = clamp(0.008 + fresnel * 0.06 + grid * 0.12 + glow * 0.36, 0.0, 0.42);
+          return vec4<f32>(rgb, a);
+        }
+      }
+    `;
+
+    const postWGSL = /* wgsl */`
+      struct PostUniforms { style: u32, pad0: u32, pad1: u32, pad2: u32 };
+      @group(0) @binding(0) var uSampler: sampler;
+      @group(0) @binding(1) var uTex: texture_2d<f32>;
+      @group(0) @binding(2) var<uniform> pu: PostUniforms;
+
+      struct PostOut {
+        @builtin(position) pos: vec4<f32>,
+        @location(0) uv: vec2<f32>,
+      };
+
+      @vertex
+      fn vsPost(@builtin(vertex_index) vid: u32) -> PostOut {
+        var pos = array<vec2<f32>, 3>(
+          vec2<f32>(-1.0, -1.0),
+          vec2<f32>( 3.0, -1.0),
+          vec2<f32>(-1.0,  3.0)
+        );
+        var uv = array<vec2<f32>, 3>(
+          vec2<f32>(0.0, 1.0),
+          vec2<f32>(2.0, 1.0),
+          vec2<f32>(0.0, -1.0)
+        );
+        var out: PostOut;
+        out.pos = vec4<f32>(pos[vid], 0.0, 1.0);
+        out.uv = uv[vid];
+        return out;
+      }
+
+      fn aces(x: vec3<f32>) -> vec3<f32> {
+        return clamp((x * (2.51 * x + 0.03)) / (x * (2.43 * x + 0.59) + 0.14), vec3<f32>(0.0), vec3<f32>(1.0));
+      }
+
+      @fragment
+      fn fsPost(in: PostOut) -> @location(0) vec4<f32> {
+        let hdr = textureSample(uTex, uSampler, in.uv).rgb;
+        let d = in.uv - 0.5;
+        let dist2 = dot(d, d);
+        let bgGlow = vec3<f32>(0.012, 0.022, 0.048) * exp(-dist2 * 3.8);
+        var col = hdr + bgGlow;
+        if (pu.style == 0u) {
+          col = aces(col * 1.15);
+        } else {
+          col = col / (1.0 + max(vec3<f32>(0.0), col - 0.92) * 0.65);
+        }
+        let vig = 1.0 - dist2 * 0.42;
+        return vec4<f32>(col * vig, 1.0);
+      }
+    `;
+
+    const computeMod = device.createShaderModule({ code: computeWGSL });
+    const renderMod = device.createShaderModule({ code: renderWGSL });
+    const postMod = device.createShaderModule({ code: postWGSL });
+
+    // Buffers
+    const simUniBuf = device.createBuffer({ size: 96, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const renderUniBuf = device.createBuffer({ size: 240, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const lineUniStride = 256;
+    const lineUniBuf = device.createBuffer({ size: lineUniStride * 7, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+    const postUniBuf = device.createBuffer({ size: 16, usage: GPUBufferUsage.UNIFORM | GPUBufferUsage.COPY_DST });
+
+    const posBuf = device.createBuffer({ size: MAX_N * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    const velBuf = device.createBuffer({ size: MAX_N * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    const colBuf = device.createBuffer({ size: MAX_N * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    const typBuf = device.createBuffer({ size: MAX_N * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    const ruleBuf = device.createBuffer({ size: 64 * 4, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    const forceBuf = device.createBuffer({ size: MAX_N * 16, usage: GPUBufferUsage.STORAGE });
+    const trailRingBuf = device.createBuffer({ size: MAX_N * TRAIL_LEN * 16, usage: GPUBufferUsage.STORAGE | GPUBufferUsage.COPY_DST });
+    const memAccumBuf = device.createBuffer({ size: MEM_TOTAL_VERTS * 4, usage: GPUBufferUsage.STORAGE });
+    const memFieldBuf = device.createBuffer({ size: MEM_TOTAL_VERTS * 4, usage: GPUBufferUsage.STORAGE });
+    const memScratchBuf = device.createBuffer({ size: MEM_TOTAL_VERTS * 4, usage: GPUBufferUsage.STORAGE });
+
+    const memVertsBuf = device.createBuffer({ size: MEM_MESH.verts.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(memVertsBuf, 0, MEM_MESH.verts);
+    const memIdxBuf = device.createBuffer({ size: MEM_MESH.indices.byteLength, usage: GPUBufferUsage.INDEX | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(memIdxBuf, 0, MEM_MESH.indices);
+
+    const boxEdgesBuf = device.createBuffer({ size: BOX_DATA.edges.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(boxEdgesBuf, 0, BOX_DATA.edges);
+    const boxFacesBuf = device.createBuffer({ size: BOX_DATA.faces.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(boxFacesBuf, 0, BOX_DATA.faces);
+    const quadBuf = device.createBuffer({ size: QUAD_VERTS.byteLength, usage: GPUBufferUsage.VERTEX | GPUBufferUsage.COPY_DST });
+    device.queue.writeBuffer(quadBuf, 0, QUAD_VERTS);
+
+    // Compute Pipelines (split into simBGL <= 7 storage buffers & memComputeBGL = 3 storage buffers to respect WebGPU limit of 8)
+    const simComputeBGL = device.createBindGroupLayout({
+      entries: [
+        { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
+        { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+        { binding: 2, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+        { binding: 3, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
+        { binding: 4, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'read-only-storage' } },
+        { binding: 5, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+        { binding: 6, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+        { binding: 7, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+      ],
+    });
+    const memComputeBGL = device.createBindGroupLayout({
+      entries: [
+        { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+        { binding: 1, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+      ],
+    });
+    const memOnlySimBGL = device.createBindGroupLayout({
+      entries: [
+        { binding: 0, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'uniform' } },
+        { binding: 7, visibility: GPUShaderStage.COMPUTE, buffer: { type: 'storage' } },
+      ],
+    });
+    const simComputePL = device.createPipelineLayout({ bindGroupLayouts: [simComputeBGL] });
+    const memComputePL = device.createPipelineLayout({ bindGroupLayouts: [memOnlySimBGL, memComputeBGL] });
+    const pipeForce = await device.createComputePipelineAsync({ layout: simComputePL, compute: { module: computeMod, entryPoint: 'csForce' } });
+    const pipeIntegrate = await device.createComputePipelineAsync({ layout: simComputePL, compute: { module: computeMod, entryPoint: 'csIntegrate' } });
+    const pipeMemAdd = await device.createComputePipelineAsync({ layout: memComputePL, compute: { module: computeMod, entryPoint: 'csMembraneAdd' } });
+    const pipeMemDiffuse = await device.createComputePipelineAsync({ layout: memComputePL, compute: { module: computeMod, entryPoint: 'csMembraneDiffuse' } });
+    const computeBG = device.createBindGroup({
+      layout: simComputeBGL,
+      entries: [
+        { binding: 0, resource: { buffer: simUniBuf } },
+        { binding: 1, resource: { buffer: posBuf } },
+        { binding: 2, resource: { buffer: velBuf } },
+        { binding: 3, resource: { buffer: typBuf } },
+        { binding: 4, resource: { buffer: ruleBuf } },
+        { binding: 5, resource: { buffer: forceBuf } },
+        { binding: 6, resource: { buffer: trailRingBuf } },
+        { binding: 7, resource: { buffer: memAccumBuf } },
+      ],
+    });
+    const memOnlySimBG = device.createBindGroup({
+      layout: memOnlySimBGL,
+      entries: [
+        { binding: 0, resource: { buffer: simUniBuf } },
+        { binding: 7, resource: { buffer: memAccumBuf } },
+      ],
+    });
+    const memComputeBG = device.createBindGroup({
+      layout: memComputeBGL,
+      entries: [
+        { binding: 0, resource: { buffer: memFieldBuf } },
+        { binding: 1, resource: { buffer: memScratchBuf } },
+      ],
+    });
+
+    // Render Layouts & Pipelines
+    const renderBGL = device.createBindGroupLayout({
+      entries: [
+        { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
+        { binding: 1, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+        { binding: 2, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+        { binding: 3, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+        { binding: 4, visibility: GPUShaderStage.VERTEX, buffer: { type: 'read-only-storage' } },
+      ],
+    });
+    const lineBGL = device.createBindGroupLayout({
+      entries: [
+        { binding: 0, visibility: GPUShaderStage.VERTEX | GPUShaderStage.FRAGMENT, buffer: { type: 'uniform', hasDynamicOffset: true } },
+      ],
+    });
+    const renderPL = device.createPipelineLayout({ bindGroupLayouts: [renderBGL, lineBGL] });
+    const renderBG = device.createBindGroup({
+      layout: renderBGL,
+      entries: [
+        { binding: 0, resource: { buffer: renderUniBuf } },
+        { binding: 1, resource: { buffer: posBuf } },
+        { binding: 2, resource: { buffer: colBuf } },
+        { binding: 3, resource: { buffer: trailRingBuf } },
+        { binding: 4, resource: { buffer: memFieldBuf } },
+      ],
+    });
+    const lineBG = device.createBindGroup({
+      layout: lineBGL,
+      entries: [{ binding: 0, resource: { buffer: lineUniBuf, offset: 0, size: 80 } }],
+    });
+
+    const blendAlpha = {
+      color: { srcFactor: 'src-alpha', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+      alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+    };
+    const blendAdd = {
+      color: { srcFactor: 'src-alpha', dstFactor: 'one', operation: 'add' },
+      alpha: { srcFactor: 'one', dstFactor: 'one-minus-src-alpha', operation: 'add' },
+    };
+
+    const pipeLine = await device.createRenderPipelineAsync({
+      layout: renderPL,
+      vertex: { module: renderMod, entryPoint: 'vsLine', buffers: [{ arrayStride: 12, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x3' }] }] },
+      fragment: { module: renderMod, entryPoint: 'fsLine', targets: [{ format: 'rgba16float', blend: blendAlpha }] },
+      primitive: { topology: 'line-list' },
+      depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less-equal' },
+    });
+
+    const pipeTrailAdd = await device.createRenderPipelineAsync({
+      layout: renderPL,
+      vertex: { module: renderMod, entryPoint: 'vsTrail' },
+      fragment: { module: renderMod, entryPoint: 'fsTrail', targets: [{ format: 'rgba16float', blend: blendAdd }] },
+      primitive: { topology: 'line-list' },
+      depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less-equal' },
+    });
+    const pipeTrailAlpha = await device.createRenderPipelineAsync({
+      layout: renderPL,
+      vertex: { module: renderMod, entryPoint: 'vsTrail' },
+      fragment: { module: renderMod, entryPoint: 'fsTrail', targets: [{ format: 'rgba16float', blend: blendAlpha }] },
+      primitive: { topology: 'line-list' },
+      depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less-equal' },
+    });
+
+    const quadLayout = [{ arrayStride: 8, attributes: [{ shaderLocation: 0, offset: 0, format: 'float32x2' }] }];
+    const pipePartGlow = await device.createRenderPipelineAsync({
+      layout: renderPL,
+      vertex: { module: renderMod, entryPoint: 'vsParticle', buffers: quadLayout },
+      fragment: { module: renderMod, entryPoint: 'fsParticleGlowOrCell', targets: [{ format: 'rgba16float', blend: blendAdd }] },
+      primitive: { topology: 'triangle-list' },
+      depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less-equal' },
+    });
+    const pipePartSphere = await device.createRenderPipelineAsync({
+      layout: renderPL,
+      vertex: { module: renderMod, entryPoint: 'vsParticle', buffers: quadLayout },
+      fragment: { module: renderMod, entryPoint: 'fsParticleSphere', targets: [{ format: 'rgba16float', blend: blendAlpha }] },
+      primitive: { topology: 'triangle-list' },
+      depthStencil: { format: 'depth24plus', depthWriteEnabled: true, depthCompare: 'less-equal' },
+    });
+    const pipePartCell = await device.createRenderPipelineAsync({
+      layout: renderPL,
+      vertex: { module: renderMod, entryPoint: 'vsParticle', buffers: quadLayout },
+      fragment: { module: renderMod, entryPoint: 'fsParticleGlowOrCell', targets: [{ format: 'rgba16float', blend: blendAlpha }] },
+      primitive: { topology: 'triangle-list' },
+      depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less-equal' },
+    });
+    const memLayout = [{
+      arrayStride: 32,
+      attributes: [
+        { shaderLocation: 0, offset: 0, format: 'float32x3' },
+        { shaderLocation: 1, offset: 12, format: 'float32x3' },
+        { shaderLocation: 2, offset: 24, format: 'float32x2' },
+      ],
+    }];
+    const pipeMembrane = await device.createRenderPipelineAsync({
+      layout: renderPL,
+      vertex: { module: renderMod, entryPoint: 'vsMembrane', buffers: memLayout },
+      fragment: { module: renderMod, entryPoint: 'fsMembrane', targets: [{ format: 'rgba16float', blend: blendAlpha }] },
+      primitive: { topology: 'triangle-list', cullMode: 'none' },
+      depthStencil: { format: 'depth24plus', depthWriteEnabled: false, depthCompare: 'less-equal' },
+    });
+
+    const postBGL = device.createBindGroupLayout({
+      entries: [
+        { binding: 0, visibility: GPUShaderStage.FRAGMENT, sampler: { type: 'filtering' } },
+        { binding: 1, visibility: GPUShaderStage.FRAGMENT, texture: { sampleType: 'float' } },
+        { binding: 2, visibility: GPUShaderStage.FRAGMENT, buffer: { type: 'uniform' } },
+      ],
+    });
+    const pipePost = await device.createRenderPipelineAsync({
+      layout: device.createPipelineLayout({ bindGroupLayouts: [postBGL] }),
+      vertex: { module: postMod, entryPoint: 'vsPost' },
+      fragment: { module: postMod, entryPoint: 'fsPost', targets: [{ format: presentationFormat }] },
+      primitive: { topology: 'triangle-list' },
+    });
+    const sampler = device.createSampler({ magFilter: 'linear', minFilter: 'linear' });
+
+    const ctx = cv.getContext('webgpu');
+    if (!ctx) return false;
+    ctx.configure({ device, format: presentationFormat, alphaMode: 'opaque' });
+
+    wgpu = {
+      device, ctx, presentationFormat,
+      simUniBuf, renderUniBuf, lineUniBuf, lineUniStride, postUniBuf,
+      posBuf, velBuf, colBuf, typBuf, ruleBuf, trailRingBuf,
+      boxEdgesBuf, boxFacesBuf, quadBuf, memVertsBuf, memIdxBuf,
+      pipeForce, pipeIntegrate, pipeMemAdd, pipeMemDiffuse, computeBG, memOnlySimBG, memComputeBG,
+      pipeLine, pipeTrailAdd, pipeTrailAlpha,
+      pipePartGlow, pipePartSphere, pipePartCell, pipeMembrane,
+      renderBG, lineBG,
+      postBGL, pipePost, sampler, postBG: null,
+      hdrTex: null, hdrView: null, hdrDepth: null, hdrDepthView: null, hdrW: 0, hdrH: 0,
+    };
+
+    device.lost.then((lostInfo) => {
+      if (lostInfo.reason !== 'destroyed') {
+        showOverlay('WebGPU 设备暂时中断', '图形设备已重置，请刷新页面恢复。');
+      }
+    });
+
+    renderPath = 'webgpu';
+    return true;
+  } catch (err) {
+    console.warn('WebGPU unavailable, falling back to CPU+WebGL:', err);
+    wgpu = null;
+    return false;
+  }
+}
+
+function syncWebGPUBuffers() {
+  if (!wgpu) return;
+  const N = state.N;
+  const dev = wgpu.device;
+
+  if (gpuDirty.positions) {
+    for (let i = 0; i < N; i++) {
+      const i3 = i * 3, i4 = i * 4;
+      wgpuStagingPos[i4] = pos[i3];
+      wgpuStagingPos[i4 + 1] = pos[i3 + 1];
+      wgpuStagingPos[i4 + 2] = pos[i3 + 2];
+      wgpuStagingPos[i4 + 3] = energy[i];
+      wgpuStagingVel[i4] = vel[i3];
+      wgpuStagingVel[i4 + 1] = vel[i3 + 1];
+      wgpuStagingVel[i4 + 2] = vel[i3 + 2];
+      wgpuStagingVel[i4 + 3] = 0;
+    }
+    dev.queue.writeBuffer(wgpu.posBuf, 0, wgpuStagingPos, 0, N * 4);
+    dev.queue.writeBuffer(wgpu.velBuf, 0, wgpuStagingVel, 0, N * 4);
+    gpuDirty.positions = false;
+  }
+  if (gpuDirty.colors) {
+    for (let i = 0; i < N; i++) {
+      const i3 = i * 3, i4 = i * 4;
+      wgpuStagingCol[i4] = col[i3];
+      wgpuStagingCol[i4 + 1] = col[i3 + 1];
+      wgpuStagingCol[i4 + 2] = col[i3 + 2];
+      wgpuStagingCol[i4 + 3] = 1.0;
+    }
+    dev.queue.writeBuffer(wgpu.colBuf, 0, wgpuStagingCol, 0, N * 4);
+    gpuDirty.colors = false;
+  }
+  if (gpuDirty.types) {
+    for (let i = 0; i < N; i++) wgpuStagingTyp[i] = typ[i];
+    dev.queue.writeBuffer(wgpu.typBuf, 0, wgpuStagingTyp, 0, N);
+    gpuDirty.types = false;
+  }
+  if (gpuDirty.rules) {
+    dev.queue.writeBuffer(wgpu.ruleBuf, 0, ruleFlat);
+    gpuDirty.rules = false;
+  }
+  if (gpuDirty.trails) {
+    const total = N * TRAIL_LEN;
+    for (let i = 0; i < total; i++) {
+      const i3 = i * 3, i4 = i * 4;
+      wgpuStagingTrail[i4] = trailRing[i3];
+      wgpuStagingTrail[i4 + 1] = trailRing[i3 + 1];
+      wgpuStagingTrail[i4 + 2] = trailRing[i3 + 2];
+      wgpuStagingTrail[i4 + 3] = 0;
+    }
+    dev.queue.writeBuffer(wgpu.trailRingBuf, 0, wgpuStagingTrail, 0, total * 4);
+    gpuDirty.trails = false;
+  }
+}
+
+function stepWebGPU(dtStep) {
+  if (!wgpu || dtStep <= 0) return;
+  syncWebGPUBuffers();
+
+  const N = state.N;
+  const R = state.interactR;
+  const rMin = R * 0.25;
+  const densityComp = Math.min(1.35, Math.max(0.55, Math.sqrt(1000 / Math.max(200, N))));
+  const rComp = Math.min(1.2, Math.max(0.45, R / 0.22));
+  const forceMul = 0.0115 * state.forceScale * densityComp * rComp * dtStep;
+  const damp = Math.pow(1.0 - state.friction, dtStep);
+  const maxVel = Math.min(0.028, rMin * 0.32);
+
+  let recordTrail = 0;
+  trailSampleTick += dtStep;
+  if (trailSampleTick >= 2.0) {
+    trailSampleTick -= 2.0;
+    if (trailSampleTick >= 2.0) trailSampleTick = 0;
+    trailHead = (trailHead + 1) % TRAIL_LEN;
+    if (trailFilled < TRAIL_LEN) trailFilled++;
+    recordTrail = 1;
+  }
+
+  wgpuSimUniU32[0] = N;
+  wgpuSimUniU32[1] = state.K;
+  wgpuSimUniU32[2] = state.boundary === 'wrap' ? 1 : 0;
+  wgpuSimUniU32[3] = recordTrail;
+  wgpuSimUniF32[4] = R;
+  wgpuSimUniF32[5] = rMin;
+  wgpuSimUniF32[6] = forceMul;
+  wgpuSimUniF32[7] = damp;
+  wgpuSimUniF32[8] = maxVel;
+  wgpuSimUniF32[9] = dtStep;
+  wgpuSimUniF32[10] = 16.0;
+  wgpuSimUniF32[11] = 1.35;
+  wgpuSimUniF32[12] = attractor.x;
+  wgpuSimUniF32[13] = attractor.y;
+  wgpuSimUniF32[14] = attractor.z;
+  wgpuSimUniF32[15] = attractor.active ? attractor.strength : 0.0;
+  wgpuSimUniU32[16] = trailHead;
+  wgpuSimUniU32[17] = TRAIL_LEN;
+  wgpuSimUniU32[18] = pendingPulse ? 1 : 0;
+  wgpuSimUniU32[19] = 0;
+  wgpuSimUniU32[20] = state.showMembrane ? 1 : 0;
+  wgpuSimUniF32[21] = Math.pow(state.boundary === 'wrap' ? 0.80 : 0.88, dtStep);
+  wgpuSimUniU32[22] = state.wallClamp ? 1 : 0;
+  wgpuSimUniU32[23] = 0;
+  pendingPulse = false;
+  simTime += dtStep * 0.0167;
+
+  wgpu.device.queue.writeBuffer(wgpu.simUniBuf, 0, wgpuSimUniData);
+
+  const wgCount = Math.ceil(N / 64);
+  const enc = wgpu.device.createCommandEncoder();
+  const c1 = enc.beginComputePass();
+  c1.setPipeline(wgpu.pipeForce);
+  c1.setBindGroup(0, wgpu.computeBG);
+  c1.dispatchWorkgroups(wgCount);
+  c1.end();
+
+  const c2 = enc.beginComputePass();
+  c2.setPipeline(wgpu.pipeIntegrate);
+  c2.setBindGroup(0, wgpu.computeBG);
+  c2.dispatchWorkgroups(wgCount);
+  c2.end();
+
+  if (state.showMembrane) {
+    const memWGs = Math.ceil(MEM_TOTAL_VERTS / 64);
+    const c3 = enc.beginComputePass();
+    c3.setPipeline(wgpu.pipeMemAdd);
+    c3.setBindGroup(0, wgpu.memOnlySimBG);
+    c3.setBindGroup(1, wgpu.memComputeBG);
+    c3.dispatchWorkgroups(memWGs);
+    c3.end();
+
+    const c4 = enc.beginComputePass();
+    c4.setPipeline(wgpu.pipeMemDiffuse);
+    c4.setBindGroup(0, wgpu.memOnlySimBG);
+    c4.setBindGroup(1, wgpu.memComputeBG);
+    c4.dispatchWorkgroups(memWGs);
+    c4.end();
+  }
+
+  wgpu.device.queue.submit([enc.finish()]);
+}
+
+function ensureWebGPUHDRTarget() {
+  if (!wgpu) return false;
+  if (wgpu.hdrTex && wgpu.hdrW === W && wgpu.hdrH === H) return true;
+  if (wgpu.hdrTex) wgpu.hdrTex.destroy();
+  if (wgpu.hdrDepth) wgpu.hdrDepth.destroy();
+
+  wgpu.hdrTex = wgpu.device.createTexture({
+    size: [W, H],
+    format: 'rgba16float',
+    usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.TEXTURE_BINDING,
+  });
+  wgpu.hdrView = wgpu.hdrTex.createView();
+  wgpu.hdrDepth = wgpu.device.createTexture({
+    size: [W, H],
+    format: 'depth24plus',
+    usage: GPUTextureUsage.RENDER_ATTACHMENT,
+  });
+  wgpu.hdrDepthView = wgpu.hdrDepth.createView();
+  wgpu.hdrW = W;
+  wgpu.hdrH = H;
+
+  wgpu.postBG = wgpu.device.createBindGroup({
+    layout: wgpu.postBGL,
+    entries: [
+      { binding: 0, resource: wgpu.sampler },
+      { binding: 1, resource: wgpu.hdrView },
+      { binding: 2, resource: { buffer: wgpu.postUniBuf } },
+    ],
+  });
+  return true;
+}
+
+function drawWebGPUFrame() {
+  if (!wgpu || contextLost) return;
+  syncWebGPUBuffers();
+  ensureWebGPUHDRTarget();
+
+  const { cx, cy, cz, f } = computeCameraMatrices();
+  const fogNear = Math.max(0.5, cam.dist - 1.55);
+  const fogFar = cam.dist + 2.25;
+  const styleScale = state.style === 0 ? 1.24 : (state.style === 2 ? 1.12 : 0.78);
+  const worldRadius = (state.radiusPx * styleScale * 0.0046) * (1.8 / f);
+
+  wgpuRenderUniF32.set(mView, 0);
+  wgpuRenderUniF32.set(mProj, 16);
+  wgpuRenderUniF32.set(mVP, 32);
+  wgpuRenderUniF32[48] = fogNear;
+  wgpuRenderUniF32[49] = fogFar;
+  wgpuRenderUniF32[50] = worldRadius;
+  wgpuRenderUniU32[51] = state.style;
+  wgpuRenderUniU32[52] = trailHead;
+  wgpuRenderUniU32[53] = TRAIL_LEN;
+  wgpuRenderUniU32[54] = trailFilled;
+  wgpuRenderUniU32[55] = state.boundary === 'wrap' ? 1 : 0;
+  wgpuRenderUniF32[56] = simTime;
+  wgpuRenderUniU32[57] = 0;
+  wgpuRenderUniU32[58] = 0;
+  wgpuRenderUniU32[59] = 0;
+  wgpu.device.queue.writeBuffer(wgpu.renderUniBuf, 0, wgpuRenderUniData);
+
+  const postArr = new Uint32Array([state.style, 0, 0, 0]);
+  wgpu.device.queue.writeBuffer(wgpu.postUniBuf, 0, postArr);
+
+  // Prepare line uniforms in separate 256-byte slots (slot 0 = edges, slots 1..6 = faces)
+  const visibleFaces = [];
+  if (state.showBox) {
+    wgpuLineUniData.set(mVP, 0);
+    const edgeAlpha = state.boundary === 'wrap' ? 0.26 : 0.48;
+    wgpuLineUniData[16] = 0.62; wgpuLineUniData[17] = 0.80; wgpuLineUniData[18] = 1.0; wgpuLineUniData[19] = edgeAlpha;
+    wgpu.device.queue.writeBuffer(wgpu.lineUniBuf, 0, wgpuLineUniData);
+
+    for (let fi = 0; fi < 6; fi++) {
+      const n = FACE_NORMALS[fi];
+      const dot = cx * n[0] + cy * n[1] + cz * n[2];
+      if (dot < -0.02) {
+        const alpha = Math.min(1.0, (-dot - 0.02) / 0.38) * 0.15;
+        wgpuLineUniData[16] = 0.34; wgpuLineUniData[17] = 0.56; wgpuLineUniData[18] = 0.92; wgpuLineUniData[19] = alpha;
+        wgpu.device.queue.writeBuffer(wgpu.lineUniBuf, (fi + 1) * wgpu.lineUniStride, wgpuLineUniData);
+        visibleFaces.push(fi);
+      }
+    }
+  }
+
+  const enc = wgpu.device.createCommandEncoder();
+
+  // Main HDR pass
+  const pass = enc.beginRenderPass({
+    colorAttachments: [{
+      view: wgpu.hdrView,
+      clearValue: { r: 0.014, g: 0.022, b: 0.044, a: 1.0 },
+      loadOp: 'clear',
+      storeOp: 'store',
+    }],
+    depthStencilAttachment: {
+      view: wgpu.hdrDepthView,
+      depthClearValue: 1.0,
+      depthLoadOp: 'clear',
+      depthStoreOp: 'discard',
+    },
+  });
+
+  if (state.showBox) {
+    pass.setPipeline(wgpu.pipeLine);
+    pass.setVertexBuffer(0, wgpu.boxFacesBuf);
+    for (const fi of visibleFaces) {
+      pass.setBindGroup(0, wgpu.renderBG);
+      pass.setBindGroup(1, wgpu.lineBG, [(fi + 1) * wgpu.lineUniStride]);
+      pass.draw(BOX_DATA.vertsPerFace, 1, fi * BOX_DATA.vertsPerFace, 0);
+    }
+    pass.setVertexBuffer(0, wgpu.boxEdgesBuf);
+    pass.setBindGroup(0, wgpu.renderBG);
+    pass.setBindGroup(1, wgpu.lineBG, [0]);
+    pass.draw(24, 1, 0, 0);
+  }
+
+  if (state.showTrails && trailFilled > 1) {
+    pass.setPipeline(state.style === 1 ? wgpu.pipeTrailAlpha : wgpu.pipeTrailAdd);
+    pass.setBindGroup(0, wgpu.renderBG);
+    pass.setBindGroup(1, wgpu.lineBG, [0]);
+    pass.draw((TRAIL_LEN - 1) * 2, state.N, 0, 0);
+  }
+
+  const partPipe = state.style === 0 ? wgpu.pipePartGlow : (state.style === 1 ? wgpu.pipePartSphere : wgpu.pipePartCell);
+  pass.setPipeline(partPipe);
+  pass.setBindGroup(0, wgpu.renderBG);
+  pass.setBindGroup(1, wgpu.lineBG, [0]);
+  pass.setVertexBuffer(0, wgpu.quadBuf);
+  pass.draw(6, state.N, 0, 0);
+
+  if (state.showMembrane) {
+    pass.setPipeline(wgpu.pipeMembrane);
+    pass.setBindGroup(0, wgpu.renderBG);
+    pass.setBindGroup(1, wgpu.lineBG, [0]);
+    pass.setVertexBuffer(0, wgpu.memVertsBuf);
+    pass.setIndexBuffer(wgpu.memIdxBuf, 'uint16');
+    pass.drawIndexed(MEM_MESH.indexCount, 1, 0, 0, 0);
+  }
+  pass.end();
+
+  // Post-processing ACES tone mapping pass
+  const swapView = wgpu.ctx.getCurrentTexture().createView();
+  const postPass = enc.beginRenderPass({
+    colorAttachments: [{
+      view: swapView,
+      clearValue: { r: 0, g: 0, b: 0, a: 1 },
+      loadOp: 'clear',
+      storeOp: 'store',
+    }],
+  });
+  postPass.setPipeline(wgpu.pipePost);
+  postPass.setBindGroup(0, wgpu.postBG);
+  postPass.draw(3, 1, 0, 0);
+  postPass.end();
+
+  wgpu.device.queue.submit([enc.finish()]);
+}
+
+// ============================================================
+// 5. Animation Loop (Framerate-Independent + On-Demand Idle)
+// ============================================================
+let lastTime = performance.now();
+let needsRender = true;
+let fpsFrames = 0;
+let fpsLast = performance.now();
+let currentFps = 60;
+let pageHidden = document.hidden;
+
+function markDirty() { needsRender = true; }
+
+function frame(now) {
+  requestAnimationFrame(frame);
+  if (contextLost || pageHidden) {
+    lastTime = now;
+    return;
+  }
+
+  // Clamp dt to max 50ms to avoid huge jumps after tab switch
+  const dt = Math.min(0.05, Math.max(0.0, (now - lastTime) * 0.001));
+  lastTime = now;
+
+  // Smooth camera inertial damping + optional slow auto-orbit
+  if (state.autoRotate && !cam.dragging) {
+    cam.tYaw += dt * 0.16;
+    needsRender = true;
+  }
+  const lerpK = 1.0 - Math.exp(-dt * 12.0);
+  const dYaw = cam.tYaw - cam.yaw;
+  const dPitch = cam.tPitch - cam.pitch;
+  const dDist = cam.tDist - cam.dist;
+  const dSX = cam.tShiftX - cam.shiftX;
+  const dSY = cam.tShiftY - cam.shiftY;
+  if (Math.abs(dYaw) > 1e-4 || Math.abs(dPitch) > 1e-4 || Math.abs(dDist) > 1e-4 || Math.abs(dSX) > 1e-4 || Math.abs(dSY) > 1e-4) {
+    cam.yaw += dYaw * lerpK;
+    cam.pitch += dPitch * lerpK;
+    cam.dist += dDist * lerpK;
+    cam.shiftX += dSX * lerpK;
+    cam.shiftY += dSY * lerpK;
+    needsRender = true;
+  }
+
+  // Continuous sub-stepped physics: every frame advances smoothly (no frame-skipping at low speed)
+  if (!state.paused) {
+    const totalSim = Math.min(3.5, dt * 60.0 * state.speed);
+    if (totalSim > 0) {
+      const maxSubStepH = 0.34; // <= 0.34 per sub-step (~3 sub-steps at 1.0x, 1 smooth step at 0.1x)
+      const subSteps = Math.min(8, Math.max(1, Math.ceil(totalSim / maxSubStepH)));
+      const h = totalSim / subSteps;
+      if (renderPath === 'webgpu') {
+        for (let s = 0; s < subSteps; s++) stepWebGPU(h);
+      } else {
+        for (let s = 0; s < subSteps; s++) stepPhysics(h);
+      }
+      needsRender = true;
+    }
+  }
+
+  if (needsRender) {
+    if (renderPath === 'webgpu') drawWebGPUFrame();
+    else drawFrame();
+    needsRender = false;
+  }
+
+  fpsFrames++;
+  if (now - fpsLast >= 500) {
+    currentFps = Math.round((fpsFrames * 1000) / (now - fpsLast));
+    fpsFrames = 0;
+    fpsLast = now;
+    document.getElementById('statFps').textContent = currentFps + ' FPS';
+  }
+}
+
+// ============================================================
+// 6. Unified Pointer Events + Wheel + Double-Click Camera
+// ============================================================
+const activePointers = new Map();
+let prevPinchDist = 0;
+let lastTapTime = 0;
+
+function resetCamera() {
+  cam.tYaw = 0.62;
+  cam.tPitch = 0.36;
+  cam.tDist = 4.15;
+  markDirty();
+}
+
+function getPinchDistance() {
+  const pts = Array.from(activePointers.values());
+  if (pts.length < 2) return 0;
+  return Math.hypot(pts[0].x - pts[1].x, pts[0].y - pts[1].y);
+}
+
+function updateAttractorFromScreen(clientX, clientY) {
+  // Project screen NDC onto the plane through the cube center perpendicular to camera view
+  const ndcX = (clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+  const ndcY = 1 - (clientY / Math.max(1, window.innerHeight)) * 2;
+  const asp = W / Math.max(1, H);
+  const tanHalf = Math.tan(0.46);
+  const vx = (ndcX + cam.shiftX) * cam.dist * tanHalf * asp;
+  const vy = (ndcY - cam.shiftY) * cam.dist * tanHalf;
+  // Transform view-space (vx, vy, 0) into world space via inverse rotation (transpose of mView 3x3)
+  attractor.x = Math.max(-0.95, Math.min(0.95, mView[0] * vx + mView[1] * vy));
+  attractor.y = Math.max(-0.95, Math.min(0.95, mView[4] * vx + mView[5] * vy));
+  attractor.z = Math.max(-0.95, Math.min(0.95, mView[8] * vx + mView[9] * vy));
+}
+
+cv.addEventListener('contextmenu', (e) => e.preventDefault());
+
+cv.addEventListener('pointerdown', (e) => {
+  const isAttract = e.pointerType === 'mouse' && (e.button === 2 || (e.button === 0 && e.shiftKey));
+  if (isAttract) {
+    cv.setPointerCapture(e.pointerId);
+    attractor.active = true;
+    attractor.strength = e.altKey ? -1.4 : 1.4;
+    updateAttractorFromScreen(e.clientX, e.clientY);
+    activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, attract: true });
+    return;
+  }
+  if (e.pointerType === 'mouse' && e.button !== 0) return;
+  cv.setPointerCapture(e.pointerId);
+  activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY, attract: false });
+  cam.dragging = true;
+  if (activePointers.size === 2) {
+    prevPinchDist = getPinchDistance();
+  }
+  // Double-tap / double-click to reset view
+  if (activePointers.size === 1) {
+    const now = performance.now();
+    if (now - lastTapTime < 280) {
+      resetCamera();
+      showToast('视角已复位');
+      lastTapTime = 0;
+    } else {
+      lastTapTime = now;
+    }
+  }
+});
+
+cv.addEventListener('pointermove', (e) => {
+  const prev = activePointers.get(e.pointerId);
+  if (!prev) return;
+  if (prev.attract) {
+    updateAttractorFromScreen(e.clientX, e.clientY);
+    markDirty();
+    return;
+  }
+  const dx = e.clientX - prev.x;
+  const dy = e.clientY - prev.y;
+  prev.x = e.clientX;
+  prev.y = e.clientY;
+
+  if (activePointers.size === 1) {
+    cam.tYaw += dx * 0.0075;
+    cam.tPitch = Math.max(-1.42, Math.min(1.42, cam.tPitch + dy * 0.0075));
+    markDirty();
+  } else if (activePointers.size >= 2) {
+    const d = getPinchDistance();
+    if (d > 2 && prevPinchDist > 2) {
+      cam.tDist = Math.max(0.65, Math.min(8.5, cam.tDist * (prevPinchDist / d)));
+      markDirty();
+    }
+    prevPinchDist = d;
+  }
+});
+
+function endPointer(e) {
+  const prev = activePointers.get(e.pointerId);
+  if (prev && prev.attract) attractor.active = false;
+  activePointers.delete(e.pointerId);
+  if (activePointers.size < 2) prevPinchDist = 0;
+  if (activePointers.size === 0) cam.dragging = false;
+}
+cv.addEventListener('pointerup', endPointer);
+cv.addEventListener('pointercancel', endPointer);
+cv.addEventListener('lostpointercapture', endPointer);
+
+cv.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  const factor = Math.exp(e.deltaY * 0.0012);
+  cam.tDist = Math.max(0.65, Math.min(8.5, cam.tDist * factor));
+  markDirty();
+}, { passive: false });
+
+// ============================================================
+// 7. Interactive Heatmap Rule Matrix & URL Hash Sharing
+// ============================================================
+function cellColorStyle(v) {
+  const mag = Math.min(1, Math.abs(v));
+  if (mag < 0.03) return 'background:rgba(20,30,52,.85);';
+  if (v > 0) {
+    const a = 0.16 + mag * 0.56;
+    return `background:rgba(32,188,120,${a.toFixed(2)});`;
+  } else {
+    const a = 0.16 + mag * 0.56;
+    return `background:rgba(232,64,86,${a.toFixed(2)});`;
+  }
+}
+
+function buildMatrixUI() {
+  const wrap = document.getElementById('mtxWrap');
+  const K = state.K;
+  const pal = PALETTES[state.paletteIdx];
+  let html = '<table class="mtx"><tr><th></th>';
+  for (let b = 0; b < K; b++) {
+    const rgb = `rgb(${pal.colors[b].map(x => (x * 255) | 0).join(',')})`;
+    html += `<th><span class="dot" style="background:${rgb};color:${rgb}"></span>${pal.names[b]}</th>`;
+  }
+  html += '</tr>';
+  for (let a = 0; a < K; a++) {
+    const rgb = `rgb(${pal.colors[a].map(x => (x * 255) | 0).join(',')})`;
+    html += `<tr><th><span class="dot" style="background:${rgb};color:${rgb}"></span>${pal.names[a]}</th>`;
+    for (let b = 0; b < K; b++) {
+      const val = rule[a][b];
+      html += `<td><input class="mtx-cell" data-a="${a}" data-b="${b}" type="number" step="0.05" min="-1" max="1" value="${val.toFixed(2)}" style="${cellColorStyle(val)}"></td>`;
+    }
+    html += '</tr>';
+  }
+  html += '</table>';
+  wrap.innerHTML = html;
+
+  // Bind both direct typing and horizontal drag-scrubbing on each cell
+  wrap.querySelectorAll('.mtx-cell').forEach((inp) => {
+    const a = +inp.dataset.a, b = +inp.dataset.b;
+    const applyVal = (v) => {
+      v = Math.max(-1, Math.min(1, Math.round(v * 100) / 100));
+      rule[a][b] = v;
+      ruleFlat[a * state.K + b] = v;
+      inp.value = v.toFixed(2);
+      inp.setAttribute('style', cellColorStyle(v));
+      markDirty();
+    };
+
+    inp.addEventListener('input', () => {
+      const v = parseFloat(inp.value);
+      if (Number.isNaN(v)) return;
+      const clamped = Math.max(-1, Math.min(1, v));
+      rule[a][b] = clamped;
+      ruleFlat[a * state.K + b] = clamped;
+      inp.setAttribute('style', cellColorStyle(clamped));
+      markDirty();
+    });
+
+    let dragStartX = 0, dragStartVal = 0, dragged = false;
+    inp.addEventListener('pointerdown', (e) => {
+      if (document.activeElement === inp) return;
+      dragStartX = e.clientX;
+      dragStartVal = rule[a][b];
+      dragged = false;
+      const onMove = (ev) => {
+        const dx = ev.clientX - dragStartX;
+        if (!dragged && Math.abs(dx) > 5) {
+          dragged = true;
+          inp.blur();
+        }
+        if (dragged) {
+          ev.preventDefault();
+          applyVal(dragStartVal + dx * 0.01);
+        }
+      };
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    });
+  });
+}
+
+function encodeShareHash() {
+  const payload = {
+    k: state.K,
+    n: state.N,
+    p: state.paletteIdx,
+    s: state.style,
+    b: state.boundary === 'wrap' ? 1 : 0,
+    r: +state.interactR.toFixed(2),
+    f: +state.friction.toFixed(2),
+    m: rule.flat().map(v => Math.round(v * 100)),
+  };
+  return '#pl3d=' + btoa(JSON.stringify(payload));
+}
+
+function tryLoadFromHash() {
+  const hash = location.hash;
+  if (!hash.startsWith('#pl3d=')) return false;
+  try {
+    const obj = JSON.parse(atob(hash.slice(6)));
+    if (!obj || typeof obj.k !== 'number' || obj.k < 2 || obj.k > 8) return false;
+    if (!Array.isArray(obj.m) || obj.m.length !== obj.k * obj.k) return false;
+    state.K = obj.k;
+    if (typeof obj.n === 'number') state.N = Math.max(200, Math.min(MAX_N, obj.n));
+    if (typeof obj.p === 'number') state.paletteIdx = Math.max(0, Math.min(PALETTES.length - 1, obj.p));
+    if (typeof obj.s === 'number') state.style = Math.max(0, Math.min(2, obj.s));
+    if (obj.b === 1) state.boundary = 'wrap';
+    if (typeof obj.r === 'number') state.interactR = Math.max(0.05, Math.min(0.48, obj.r));
+    if (typeof obj.f === 'number') state.friction = Math.max(0.04, Math.min(0.35, obj.f));
+    rule = createEmptyRule(state.K);
+    for (let a = 0; a < state.K; a++) {
+      for (let b = 0; b < state.K; b++) {
+        rule[a][b] = Math.max(-1, Math.min(1, obj.m[a * state.K + b] / 100));
+      }
+    }
+    syncRuleFlat();
+    return true;
+  } catch (_) {
+    return false;
+  }
+}
+
+// ============================================================
+// 8. UI Wiring, Shortcuts & Helpers
+// ============================================================
+let toastTimer = null;
+function showToast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 1800);
+}
+
+function showOverlay(title, msg) {
+  overlayTitle.textContent = title;
+  overlayMsg.textContent = msg;
+  overlay.classList.add('show');
+}
+function hideOverlay() { overlay.classList.remove('show'); }
+
+const STYLE_LABELS = ['✦ 辉光', '● 晶体球', '◎ 细胞'];
+
+function updateStatsUI() {
+  document.getElementById('statN').textContent = state.N + ' 粒子';
+  document.getElementById('statMode').textContent =
+    (state.boundary === 'wrap' ? '周期环绕' : '软边界') + ' · ' +
+    (renderPath === 'webgpu' ? 'WebGPU' :
+      (renderPath === 'webgl2' ? (hasHDR ? 'WebGL2 HDR' : 'WebGL2') : (renderPath === 'instanced' ? 'WebGL1+' : 'WebGL1')));
+  document.getElementById('valN').textContent = state.N;
+  document.getElementById('rngN').value = state.N;
+  document.getElementById('valSize').textContent = state.radiusPx.toFixed(1);
+  document.getElementById('rngSize').value = state.radiusPx;
+  document.getElementById('valSpeed').textContent = state.speed.toFixed(1) + '×';
+  document.getElementById('rngSpeed').value = state.speed;
+  document.getElementById('valRadius').textContent = state.interactR.toFixed(2);
+  document.getElementById('rngRadius').value = state.interactR;
+  document.getElementById('valFriction').textContent = state.friction.toFixed(2);
+  document.getElementById('rngFriction').value = state.friction;
+  document.getElementById('valForce').textContent = state.forceScale.toFixed(1) + '×';
+  document.getElementById('rngForce').value = state.forceScale;
+  document.getElementById('btnStyleQuick').textContent = STYLE_LABELS[state.style];
+
+  document.querySelectorAll('#segStyle button').forEach(b =>
+    b.classList.toggle('active', +b.dataset.val === state.style));
+  document.getElementById('selBound').value = state.boundary;
+  document.getElementById('chkTrail').classList.toggle('active', state.showTrails);
+  document.getElementById('chkBox').classList.toggle('active', state.showBox);
+  document.getElementById('chkMembrane').classList.toggle('active', state.showMembrane);
+  const chkClamp = document.getElementById('chkWallClamp');
+  const isSoft = state.boundary === 'soft';
+  chkClamp.classList.toggle('active', state.wallClamp);
+  chkClamp.style.display = isSoft ? '' : 'none';
+  document.getElementById('btnAutoRot').classList.toggle('active', state.autoRotate);
+}
+
+function applyPreset(presetId, silent = false) {
+  const p = PRESETS.find(x => x.id === presetId) || PRESETS[0];
+  state.presetId = p.id;
+  rule = p.build(state.K);
+  syncRuleFlat();
+  buildMatrixUI();
+  document.getElementById('selPreset').value = p.id;
+  document.getElementById('presetQuick').value = p.id;
+  markDirty();
+  if (!silent) showToast('已应用生态预设：' + p.name);
+}
+
+function syncPanelWidthClass(tabName) {
+  const panel = document.getElementById('panel');
+  panel.classList.toggle('wide', tabName === 'rules' && state.K >= 5);
+}
+
+function openPanelTab(tabName) {
+  const panel = document.getElementById('panel');
+  const alreadyOpen = panel.classList.contains('open');
+  const currentTab = document.querySelector('.tab-btn.active')?.dataset.tab;
+  if (alreadyOpen && currentTab === tabName) {
+    panel.classList.remove('open');
+    document.getElementById('btnRules').classList.remove('active');
+    document.getElementById('btnParams').classList.remove('active');
+    updateCameraFraming();
+    return;
+  }
+  panel.classList.add('open');
+  syncPanelWidthClass(tabName);
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabName));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + tabName));
+  document.getElementById('btnRules').classList.toggle('active', tabName === 'rules');
+  document.getElementById('btnParams').classList.toggle('active', tabName === 'params');
+  requestAnimationFrame(updateCameraFraming);
+}
+
+function togglePause() {
+  state.paused = !state.paused;
+  const btn = document.getElementById('btnPlay');
+  btn.textContent = state.paused ? '▶ 继续' : '⏸ 暂停';
+  markDirty();
+}
+
+function toggleZen() {
+  state.zen = !state.zen;
+  document.body.classList.toggle('zen', state.zen);
+  updateCameraFraming();
+}
+
+function initUI() {
+  // Populate selects
+  const selK = document.getElementById('selK');
+  for (let k = 2; k <= 8; k++) {
+    const o = document.createElement('option');
+    o.value = k; o.textContent = k + ' 种';
+    selK.appendChild(o);
+  }
+  selK.value = state.K;
+
+  const selPreset = document.getElementById('selPreset');
+  const presetQuick = document.getElementById('presetQuick');
+  for (const p of PRESETS) {
+    const o1 = document.createElement('option');
+    o1.value = p.id; o1.textContent = p.name;
+    selPreset.appendChild(o1);
+    const o2 = document.createElement('option');
+    o2.value = p.id; o2.textContent = '🌿 ' + p.name;
+    presetQuick.appendChild(o2);
+  }
+  selPreset.value = state.presetId;
+  presetQuick.value = state.presetId;
+
+  const selPalette = document.getElementById('selPalette');
+  PALETTES.forEach((p, idx) => {
+    const o = document.createElement('option');
+    o.value = idx; o.textContent = p.name;
+    selPalette.appendChild(o);
+  });
+  selPalette.value = state.paletteIdx;
+
+  // Panel tabs
+  document.querySelectorAll('.tab-btn').forEach(b => {
+    b.onclick = () => {
+      const t = b.dataset.tab;
+      syncPanelWidthClass(t);
+      document.querySelectorAll('.tab-btn').forEach(x => x.classList.toggle('active', x.dataset.tab === t));
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.toggle('active', p.id === 'tab-' + t));
+      document.getElementById('btnRules').classList.toggle('active', t === 'rules');
+      document.getElementById('btnParams').classList.toggle('active', t === 'params');
+      requestAnimationFrame(updateCameraFraming);
+    };
+  });
+  document.getElementById('btnClosePanel').onclick = () => {
+    document.getElementById('panel').classList.remove('open');
+    document.getElementById('btnRules').classList.remove('active');
+    document.getElementById('btnParams').classList.remove('active');
+    updateCameraFraming();
+  };
+
+  // Main bar actions
+  document.getElementById('btnPlay').onclick = togglePause;
+  document.getElementById('btnRand').onclick = () => applyPreset('random');
+  presetQuick.onchange = (e) => applyPreset(e.target.value);
+  selPreset.onchange = (e) => applyPreset(e.target.value);
+  document.getElementById('btnRules').onclick = () => openPanelTab('rules');
+  document.getElementById('btnParams').onclick = () => openPanelTab('params');
+  document.getElementById('btnBurst').onclick = () => { applyPulseBurst(); showToast('已施加中心能量脉冲'); };
+  document.getElementById('btnStyleQuick').onclick = () => {
+    state.style = (state.style + 1) % 3;
+    updateStatsUI();
+    markDirty();
+    showToast('视觉风格：' + STYLE_LABELS[state.style].slice(2));
+  };
+  document.getElementById('btnMore').onclick = () => setParticleCount(state.N + 300);
+  document.getElementById('btnLess').onclick = () => setParticleCount(state.N - 300);
+
+  // Topbar actions
+  document.getElementById('btnAutoRot').onclick = () => {
+    state.autoRotate = !state.autoRotate;
+    updateStatsUI();
+    markDirty();
+  };
+  document.getElementById('btnResetCam').onclick = () => { resetCamera(); showToast('视角已复位'); };
+  document.getElementById('btnZen').onclick = toggleZen;
+  document.getElementById('zenExit').onclick = toggleZen;
+
+  // Rule panel controls
+  selK.onchange = () => {
+    state.K = +selK.value;
+    // Reassign particle types cleanly without wiping their spatial structure
+    for (let i = 0; i < state.N; i++) typ[i] = i % state.K;
+    gpuDirty.types = true;
+    syncColors(0, state.N);
+    applyPreset(state.presetId, true);
+    syncPanelWidthClass(document.querySelector('.tab-btn.active')?.dataset.tab || 'rules');
+    requestAnimationFrame(updateCameraFraming);
+    showToast('颜色种类已切换为 ' + state.K + ' 种');
+  };
+  document.getElementById('btnSym').onclick = () => {
+    for (let a = 0; a < state.K; a++) {
+      for (let b = a + 1; b < state.K; b++) {
+        const avg = +((rule[a][b] + rule[b][a]) * 0.5).toFixed(2);
+        rule[a][b] = rule[b][a] = avg;
+      }
+    }
+    syncRuleFlat();
+    buildMatrixUI();
+    showToast('矩阵已对称化');
+  };
+  document.getElementById('btnZero').onclick = () => {
+    rule = createEmptyRule(state.K);
+    syncRuleFlat();
+    buildMatrixUI();
+    showToast('矩阵已清零');
+  };
+  document.getElementById('btnShare').onclick = async () => {
+    const hash = encodeShareHash();
+    history.replaceState(null, '', hash);
+    const url = location.href;
+    try {
+      await navigator.clipboard.writeText(url);
+      showToast('分享链接已复制到剪贴板');
+    } catch (_) {
+      const ta = document.createElement('textarea');
+      ta.value = url;
+      document.body.appendChild(ta);
+      ta.select();
+      try { document.execCommand('copy'); showToast('分享链接已复制'); }
+      catch (__) { showToast('已更新地址栏链接，可直接复制'); }
+      document.body.removeChild(ta);
+    }
+  };
+
+  // Parameter sliders & segments
+  document.getElementById('rngN').oninput = (e) => setParticleCount(+e.target.value);
+  document.getElementById('rngSize').oninput = (e) => { state.radiusPx = +e.target.value; updateStatsUI(); markDirty(); };
+  document.getElementById('rngSpeed').oninput = (e) => { state.speed = +e.target.value; updateStatsUI(); };
+  document.getElementById('rngRadius').oninput = (e) => { state.interactR = +e.target.value; updateStatsUI(); };
+  document.getElementById('rngFriction').oninput = (e) => { state.friction = +e.target.value; updateStatsUI(); };
+  document.getElementById('rngForce').oninput = (e) => { state.forceScale = +e.target.value; updateStatsUI(); };
+
+  document.querySelectorAll('#segStyle button').forEach(b => {
+    b.onclick = () => { state.style = +b.dataset.val; updateStatsUI(); markDirty(); };
+  });
+  document.getElementById('selBound').onchange = (e) => {
+    state.boundary = e.target.value;
+    updateStatsUI();
+    markDirty();
+  };
+
+  selPalette.onchange = (e) => {
+    state.paletteIdx = +e.target.value;
+    syncColors(0, state.N);
+    buildMatrixUI();
+    markDirty();
+  };
+  document.getElementById('chkTrail').onclick = () => {
+    state.showTrails = !state.showTrails;
+    gpuDirty.trails = true;
+    updateStatsUI();
+    markDirty();
+  };
+  document.getElementById('chkBox').onclick = () => {
+    state.showBox = !state.showBox;
+    updateStatsUI();
+    markDirty();
+  };
+  document.getElementById('chkMembrane').onclick = () => {
+    state.showMembrane = !state.showMembrane;
+    updateStatsUI();
+    markDirty();
+  };
+  document.getElementById('chkWallClamp').onclick = () => {
+    state.wallClamp = !state.wallClamp;
+    updateStatsUI();
+    markDirty();
+  };
+  document.getElementById('btnScatter').onclick = () => {
+    resetParticles();
+    showToast('粒子空间分布已重置');
+  };
+
+  // Keyboard shortcuts
+  window.addEventListener('keydown', (e) => {
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'SELECT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+    else if (e.key === 'r' || e.key === 'R') applyPreset('random');
+    else if (e.key === 'h' || e.key === 'H') toggleZen();
+    else if (e.key === 'f' || e.key === 'F') { resetCamera(); showToast('视角已复位'); }
+    else if (e.key === 'v' || e.key === 'V') document.getElementById('btnStyleQuick').click();
+    else if (e.key === 't' || e.key === 'T') document.getElementById('chkTrail').click();
+  });
+
+  // Auto-fade top hint after 5.5s
+  setTimeout(() => document.getElementById('hint').classList.add('fade'), 5500);
+}
+
+// ============================================================
+// 9. Lifecycle, Context Loss Recovery & Bootstrap
+// ============================================================
+window.addEventListener('resize', resize);
+document.addEventListener('visibilitychange', () => {
+  pageHidden = document.hidden;
+  if (!pageHidden) {
+    lastTime = performance.now();
+    markDirty();
+  }
+});
+
+cv.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  contextLost = true;
+  showOverlay('图形上下文暂时中断', '正在等待浏览器恢复 WebGL 上下文，请稍候…');
+});
+
+cv.addEventListener('webglcontextrestored', () => {
+  contextLost = false;
+  try {
+    buildGPUResources();
+    resize();
+    hideOverlay();
+    markDirty();
+    showToast('WebGL 渲染上下文已恢复');
+  } catch (err) {
+    showOverlay('恢复 WebGL 失败', String(err));
+  }
+});
+
+// Start! (Adaptive: WebGPU Compute+Render -> fallback CPU + WebGL2/WebGL1)
+(async () => {
+  const gpuReady = await initWebGPU();
+  if (!gpuReady) {
+    if (!initGLContext()) return;
+    try {
+      buildGPUResources();
+    } catch (err) {
+      showOverlay('着色器初始化失败', String(err));
+      return;
+    }
+  }
+
+  const loadedHash = tryLoadFromHash();
+  if (!loadedHash) {
+    rule = PRESETS[0].build(state.K);
+    syncRuleFlat();
+    if (renderPath !== 'webgpu' && state.N > 2400) {
+      state.N = 2400;
+    }
+  }
+  resetParticles();
+  // Warm up 18 physics steps so the opening frame already shows emerging organic life!
+  for (let w = 0; w < 18; w++) stepPhysics();
+  initUI();
+  buildMatrixUI();
+  updateStatsUI();
+  resize();
+  requestAnimationFrame(frame);
+})();
+})();
+</script>
+</body>
+</html>
