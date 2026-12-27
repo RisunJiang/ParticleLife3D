@@ -1,18 +1,19 @@
 # Particle Life 3D
 
+> **基于 WebGPU / WebGL 的 3D 粒子生命模拟程序，提供丰富且实时可调的物理、生态规则与视觉参数。**  
+> **A WebGPU/WebGL-accelerated 3D Particle Life simulator featuring rich, real-time tunable physics, interaction rules, and visual parameters.**
+
 [中文](#中文简介) | [English](#english)
 
 ---
 
 ## 中文简介
 
-**Particle Life 3D** 是一个单文件、零外部依赖的 3D 粒子生命（人工生命 / 涌现行为）实时模拟网页应用。通过自定义 **K×K 物种作用力矩阵**（吸引 / 排斥）配合短程强排斥与空间阻尼，最高可让 **20,000 个粒子** 在三维空间中自发涌现出蛇群、共生细胞、螺旋星云、晶格、捕食生态等复杂生命形态。
+**Particle Life 3D** 是一个单文件、零外部依赖的 3D 粒子生命（人工生命 / 涌现行为）实时模拟网页应用。你可以实时调节 **粒子数量（最高 20,000）**、**粒子大小**、**模拟速度（0.1× ~ 3.0×）**、**作用半径 R**、**空间阻尼**、**作用力强度**、**K×K 物种作用力矩阵（2~8 种）**、**边界拓扑（软边界 / 周期环绕 / 硬限位）**、**3D 边界膜与尾迹** 以及 **多种 3D 视觉风格与配色**，在三维空间中观察蛇群、共生细胞、螺旋星云、晶格、捕食生态等复杂生命形态的演化。
 
 ### 效果预览
 
-| 软边界 + 3D 晶体球（弹性边界膜形变） | 周期环绕 + 生物辉光 + 3D 流光尾迹（穿膜涟漪） |
-| :---: | :---: |
-| ![软边界与3D晶体球](./assets/preview-soft.png) | ![周期环绕与生物辉光](./assets/preview-wrap.png) |
+![Particle Life 3D 效果预览](./assets/preview.png)
 
 ### 核心特性
 
@@ -52,13 +53,11 @@
 
 ## English
 
-**Particle Life 3D** is a zero-dependency, single-file 3D Particle Life (artificial life & emergent behavior) simulator built for modern browsers. By defining a **K×K interaction matrix** (attraction / repulsion) paired with short-range core repulsion and spatial damping, up to **20,000 particles** self-organize in 3D space into lifelike structures such as swimming snakes, symbiotic cells, spiral nebulae, molecular lattices, and predator-prey ecosystems.
+**Particle Life 3D** is a zero-dependency, single-file 3D Particle Life (artificial life & emergent behavior) simulator built for modern browsers. It offers rich, real-time tunable parameters including **particle count (up to 20,000)**, **particle size**, **simulation speed (0.1× – 3.0×)**, **interaction radius R**, **spatial friction**, **force strength**, **K×K species interaction matrix (2–8 species)**, **boundary topology (Soft Boundary / Periodic Wrap / Hard Clamp)**, **3D boundary membrane & motion trails**, and **multiple 3D visual styles & color palettes**.
 
 ### Preview
 
-| Soft Boundary + 3D Crystal Spheres (Elastic Membrane) | Periodic Wrap + Bio-Glow + 3D Trails (Portal Ripples) |
-| :---: | :---: |
-| ![Soft Boundary and 3D Crystal Spheres](./assets/preview-soft.png) | ![Periodic Wrap and Bio-Glow](./assets/preview-wrap.png) |
+![Particle Life 3D Preview](./assets/preview.png)
 
 ### Key Features
 
